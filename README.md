@@ -1,2 +1,95 @@
-# 6185x-dam-good-distribution
-Dam Good Distribution: Minimizing Ticket Underutilization via Tailored Uniform and Stochastic Allocation
+# Dam Good Distribution - Minimizing Ticket Underutilization via Tailored Uniform and Stochastic Allocation
+
+Everything runs locally with Docker. No servers.
+
+## One-time setup
+
+1. Install **Docker Desktop** (Mac/Windows) or Docker Engine + Compose plugin (Linux):
+   https://docs.docker.com/get-docker/ — then open it so the Docker engine is running.
+2. Check docker works: `docker compose version`
+3. From project root, run `cp .env.example .env`
+
+## Start everything
+
+Make sure Docker Engine is running on your device (usually by opening Docker Desktop app). You can check that the engine is running with `docker version` and you should see both a Client and a Server section. Then run the following:
+
+```bash
+docker compose up --build        # first time (builds the image, ~1–2 min)
+docker compose up                # afterwards
+```
+
+| What                                 | Where                                                  |
+| ------------------------------------ | ------------------------------------------------------ |
+| API + interactive docs               | http://localhost:8000/docs                             |
+| Fake inbox (emails the system sends) | http://localhost:8025                                  |
+| Mock Atlas                           | http://localhost:8001/atlas/s0001                      |
+| Postgres                             | `localhost:5432`, user `dgd`, password `dgd`, db `dgd` |
+
+Stop with `Ctrl+C`. `docker compose down -v` also wipes the database.
+
+## Load fake students and run a round
+
+In a second terminal, while the stack is running:
+
+```bash
+docker compose exec api python -m tickets.cli seed --students 1100     # or add --worst-case
+docker compose exec api python -m tickets.cli summary undergrad-2027
+docker compose exec api python -m tickets.cli run-allocation undergrad-2027 --dry-run
+docker compose exec api python -m tickets.cli run-allocation undergrad-2027
+```
+
+Or ask the **worker** to do the round (the same path the nightly job uses):
+
+```bash
+docker compose exec worker procrastinate --app=tickets.jobs.app defer run_allocation '{"ceremony_slug": "undergrad-2027"}'
+docker compose logs -f worker      # watch it run; emails then appear at localhost:8025 within a minute
+```
+
+To see the nightly schedule fire without waiting for 3 AM, set `ALLOCATION_CRON=* * * * *`
+in `.env` and run `docker compose up -d worker` to restart it.
+
+## Try the API as a student
+
+In http://localhost:8000/docs, every student endpoint takes an `X-Dev-User` header:
+use any seeded kerberos, e.g. `s0001`. (Dev-only login; real auth comes from Atlas.)
+
+1. `GET /api/v1/ceremonies/undergrad-2027/my-request` — note the `version`
+2. `PUT` the same path with `{"requested": 7, "version": <that version>}` — status becomes `pending`
+3. `POST /admin/v1/ceremonies/undergrad-2027/runs` with `{}` — then GET again
+
+## Tests
+
+```bash
+docker compose run --rm api pytest
+```
+
+## Day-to-day
+
+- Python edits under `apps/api/tickets/` apply automatically (the API reloads).
+  Restart the worker to pick up job changes: `docker compose restart worker`
+- Changed `requirements.txt`? Rebuild: `docker compose up --build`
+- Look at the database: `docker compose exec postgres psql -U dgd`
+
+## Adding the React frontend
+
+```bash
+pnpm create vite apps/web --template react-ts     # needs Node 22+ locally, or skip and use Docker below
+docker compose --profile web up                   # http://localhost:5173
+```
+
+## Layout
+
+```
+docker-compose.yml        all services
+.env.example              settings (copy to .env)
+apps/api/Dockerfile       one image used by api, worker, migrate, mock-atlas
+apps/api/tickets/
+  domain/allocation.py    the allocation algorithm (pure, no database)
+  services.py             database operations: edits, rounds, email outbox
+  jobs.py                 worker jobs: nightly round, manual round, email
+  main.py                 FastAPI routes
+  cli.py                  migrate / seed / run-allocation / summary
+  mock_atlas.py           fake Atlas student API
+  schema.sql              tables
+apps/api/tests/           pytest
+```
