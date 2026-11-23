@@ -1,0 +1,129 @@
+import { useState } from 'react'
+
+const steps = ['Degree Application', 'RSVP', 'Contact Info']
+const terms = ['May 2027', 'August 2027', 'December 2027']
+
+type DegreeApplicationProps = {
+  onNavigateToTicketRedistribution: () => void
+}
+
+export default function DegreeApplication({ onNavigateToTicketRedistribution }: DegreeApplicationProps) {
+  const [activeStep, setActiveStep] = useState('Degree Application')
+  const [selectedTerm, setSelectedTerm] = useState('May 2027')
+  const [isTermOpen, setIsTermOpen] = useState(false)
+  const [ticketCount, setTicketCount] = useState(0)
+
+  return (
+    <main className="degree-application" data-node-id="7:174">
+      <div className="page-top-edge" />
+
+      <header className="application-header">
+        <div className="application-identity">
+          <img className="atlas-mark" src="/assets/atlas-mark.svg" alt="" />
+          <span className="application-title">Degree Application</span>
+        </div>
+        <span className="header-link help-link">Help</span>
+        <span className="header-link contact-link">Contact Us</span>
+        <div className="account-menu">
+          <span>timbeaver</span>
+          <img src="/assets/account-dropdown.svg" alt="" />
+        </div>
+      </header>
+
+      <section className="application-content">
+        <div className="application-workspace">
+          <h1>Tim Beaver</h1>
+          <div className="term-and-tabs">
+            <div className={`graduation-date-selector ${isTermOpen ? 'open' : ''}`}>
+              <span className="field-label">Graduation Date</span>
+              <button
+                className="term-dropdown"
+                type="button"
+                aria-expanded={isTermOpen}
+                aria-haspopup="listbox"
+                onClick={() => setIsTermOpen((open) => !open)}
+              >
+                <em>{selectedTerm || 'Select Term'}</em>
+                <img src="/assets/term-chevron.svg" alt="" />
+              </button>
+              {isTermOpen && (
+                <div className="term-options" role="listbox" aria-label="Graduation terms">
+                  {terms.map((term) => (
+                    <button
+                      className="term-option"
+                      key={term}
+                      type="button"
+                      role="option"
+                      aria-selected={selectedTerm === term}
+                      onClick={() => {
+                        setSelectedTerm(term)
+                        setIsTermOpen(false)
+                      }}
+                    >
+                      {term}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            <nav className="application-steps" aria-label="Application steps">
+              {steps.map((step) => (
+                <button
+                  className={`application-step ${activeStep === step ? 'active' : ''}`}
+                  key={step}
+                  type="button"
+                  disabled={step !== 'Degree Application'}
+                  onClick={() => setActiveStep(step)}
+                >
+                  <span>{step}</span>
+                  <span className="step-indicator" />
+                </button>
+              ))}
+            </nav>
+          </div>
+          {selectedTerm ? (
+            <div className="guest-ticket-request">
+              <div className="guest-ticket-copy">
+                <p className="guest-ticket-question">
+                  How many guest tickets do you request for the undergraduate ceremony?
+                </p>
+                <p className="guest-ticket-help">
+                  See <button className="ticket-info-link" type="button" onClick={onNavigateToTicketRedistribution}>here</button> for a detailed explanation on how ticket redistribution is managed.
+                </p>
+              </div>
+              <div className="ticket-count-field">
+                <input
+                  type="number"
+                  min="0"
+                  value={ticketCount}
+                  onChange={(event) => {
+                    const nextCount = Number(event.target.value)
+                    setTicketCount(Number.isFinite(nextCount) ? Math.max(0, nextCount) : 0)
+                  }}
+                  aria-label="Number of guest tickets"
+                />
+                <img src="/assets/number-controls.svg" alt="" />
+                <button
+                  className="ticket-count-increase"
+                  type="button"
+                  aria-label="Increase ticket count"
+                  onClick={() => setTicketCount((count) => count + 1)}
+                />
+                <button
+                  className="ticket-count-decrease"
+                  type="button"
+                  aria-label="Decrease ticket count"
+                  onClick={() => setTicketCount((count) => Math.max(0, count - 1))}
+                />
+              </div>
+            </div>
+          ) : (
+            <div className="graduation-date-prompt">
+              <p>Please select a graduation date.</p>
+            </div>
+          )}
+        </div>
+      </section>
+    </main>
+  )
+}

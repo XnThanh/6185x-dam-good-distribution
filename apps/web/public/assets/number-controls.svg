@@ -1,0 +1,11 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="16" height="28" viewBox="0 0 16 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Number controls" clip-path="url(#clip0_0_4)">
+<path id="Increase ticket count" d="M16 8L8 0L0 8" stroke-width="2" stroke="#53799C"/>
+<path id="Decrease ticket count" d="M0 20L8 28L16 20" stroke-width="2" stroke="#53799C"/>
+</g>
+<defs>
+<clipPath id="clip0_0_4">
+<rect width="16" height="28" fill="white"/>
+</clipPath>
+</defs>
+</svg>

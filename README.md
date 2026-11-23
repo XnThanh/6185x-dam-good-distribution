@@ -68,6 +68,11 @@ use any seeded kerberos, e.g. `s0001`. (Dev-only login; real auth comes from Atl
 2. `PUT` the same path with `{"requested": 7, "version": <that version>}` — status becomes `pending`
 3. `POST /admin/v1/ceremonies/undergrad-2027/runs` with `{}` — then GET again
 
+The Mock Atlas also exposes ticket request calls:
+
+1. `GET /atlas/request-ticket?user_id=s0001` or with `X-Dev-User: s0001`
+2. `POST /atlas/request-ticket` with `{"user_id":"s0001","requested":7}`
+
 ## Tests
 
 ```bash
