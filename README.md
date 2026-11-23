@@ -18,6 +18,9 @@ docker compose up --build        # first time (builds the image, ~1–2 min)
 docker compose up                # afterwards
 ```
 
+Note: You might need to change your settings in Docker Desktop if docker can't run. Open Docker Desktop -> Settings -> Advanced and configure installation of Docker's CLI tools to `/user/local/bin`.
+
+
 | What                                 | Where                                                  |
 | ------------------------------------ | ------------------------------------------------------ |
 | API + interactive docs               | http://localhost:8000/docs                             |
