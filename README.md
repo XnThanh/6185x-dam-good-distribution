@@ -75,9 +75,7 @@ docker compose run --rm api pytest
 
 ## Adding the React frontend
 
-```bash
-pnpm create vite apps/web --template react-ts     # needs Node 22+ locally, or skip and use Docker below
-docker compose --profile web up                   # http://localhost:5173
+```docker compose --profile web up                   # http://localhost:5173
 ```
 
 ## Layout
