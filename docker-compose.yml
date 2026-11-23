@@ -3,12 +3,12 @@
 #   docker compose --profile web up      also start the React dev server (after apps/web exists)
 #   docker compose down -v               stop and wipe the database
 
-x-api: &api                      # shared settings for every container built from apps/api
+x-api: &api # shared settings for every container built from apps/api
   build: ./apps/api
   image: dgd-api:dev
   env_file: .env
   volumes:
-    - ./apps/api/tickets:/app/tickets   # live code: edits apply without rebuilding
+    - ./apps/api/tickets:/app/tickets # live code: edits apply without rebuilding
     - ./apps/api/tests:/app/tests
 
 services:
@@ -19,7 +19,7 @@ services:
       POSTGRES_PASSWORD: dgd
       POSTGRES_DB: dgd
     ports:
-      - "5432:5432"                    # so you can connect with psql / TablePlus / DBeaver
+      - "5432:5432" # so you can connect with psql / TablePlus / DBeaver
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -28,7 +28,7 @@ services:
       timeout: 3s
       retries: 30
 
-  migrate:                             # one-shot: creates tables, then exits
+  migrate: # one-shot: creates tables, then exits
     <<: *api
     command: python -m tickets.cli migrate
     depends_on:
@@ -39,7 +39,7 @@ services:
     <<: *api
     command: uvicorn tickets.main:app --host 0.0.0.0 --port 8000 --reload
     ports:
-      - "8000:8000"                    # http://localhost:8000/docs
+      - "8000:8000" # http://localhost:8000/docs
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -47,7 +47,7 @@ services:
   worker:
     <<: *api
     command: procrastinate --app=tickets.jobs.app worker
-    restart: unless-stopped            # Docker restarts it if it crashes
+    restart: unless-stopped # Docker restarts it if it crashes
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -58,14 +58,14 @@ services:
     ports:
       - "8001:8001"
 
-  mailpit:                             # fake inbox: http://localhost:8025
+  mailpit: # fake inbox: http://localhost:8025
     image: axllent/mailpit:latest
     ports:
       - "8025:8025"
       - "1025:1025"
 
   web:
-    profiles: ["web"]                  # opt-in until the React app is created
+    profiles: ["web"] # opt-in until the React app is created
     image: node:22-alpine
     working_dir: /app
     command: sh -c "corepack enable && pnpm install && pnpm dev --host 0.0.0.0"
@@ -77,6 +77,15 @@ services:
       - ./apps/web:/app
     depends_on:
       - api
+
+  adminer: # database viewer: http://localhost:8080
+    image: adminer:latest
+    ports:
+      - "8080:8080"
+    environment:
+      ADMINER_DEFAULT_SERVER: postgres
+    depends_on:
+      - postgres
 
 volumes:
   pgdata:

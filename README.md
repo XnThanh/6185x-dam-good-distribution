@@ -20,7 +20,6 @@ docker compose up                # afterwards
 
 Note: You might need to change your settings in Docker Desktop if docker can't run. Open Docker Desktop -> Settings -> Advanced and configure installation of Docker's CLI tools to `/user/local/bin`.
 
-
 | What                                 | Where                                                  |
 | ------------------------------------ | ------------------------------------------------------ |
 | API + interactive docs               | http://localhost:8000/docs                             |
@@ -35,10 +34,10 @@ Stop with `Ctrl+C`. `docker compose down -v` also wipes the database.
 In a second terminal, while the stack is running:
 
 ```bash
-docker compose exec api python -m tickets.cli seed --students 1100     # or add --worst-case
-docker compose exec api python -m tickets.cli summary undergrad-2027
-docker compose exec api python -m tickets.cli run-allocation undergrad-2027 --dry-run
-docker compose exec api python -m tickets.cli run-allocation undergrad-2027
+docker compose exec api python -m tickets.cli seed --students 1100     # or add --worst-case  # this resets allocations and everything on your local instance
+docker compose exec api python -m tickets.cli summary undergrad-2027   # shows current database status
+docker compose exec api python -m tickets.cli run-allocation undergrad-2027 --dry-run  # this doesnt change the database, just a dry run (no writes)
+docker compose exec api python -m tickets.cli run-allocation undergrad-2027  # this actually changes the database, and kickstarts the emails, check mailpit for emails
 ```
 
 Or ask the **worker** to do the round (the same path the nightly job uses):
@@ -50,6 +49,15 @@ docker compose logs -f worker      # watch it run; emails then appear at localho
 
 To see the nightly schedule fire without waiting for 3 AM, set `ALLOCATION_CRON=* * * * *`
 in `.env` and run `docker compose up -d worker` to restart it.
+
+## To view the database
+
+go to http://localhost:8080/ and use the following login:
+
+Server: postgres  
+Username: dgd  
+Password: dgd  
+Databse: dgd
 
 ## Try the API as a student
 
