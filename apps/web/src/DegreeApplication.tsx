@@ -8,7 +8,7 @@ type DegreeApplicationProps = {
 }
 
 export default function DegreeApplication({ onNavigateToTicketRedistribution }: DegreeApplicationProps) {
-  const [activeStep, setActiveStep] = useState('Degree Application')
+  const activeStep = 'Degree Application'
   const [selectedTerm, setSelectedTerm] = useState('May 2027')
   const [isTermOpen, setIsTermOpen] = useState(false)
   const [ticketCount, setTicketCount] = useState(0)
@@ -72,8 +72,8 @@ export default function DegreeApplication({ onNavigateToTicketRedistribution }: 
                   className={`application-step ${activeStep === step ? 'active' : ''}`}
                   key={step}
                   type="button"
-                  disabled={step !== 'Degree Application'}
-                  onClick={() => setActiveStep(step)}
+                  disabled
+                  aria-disabled="true"
                 >
                   <span>{step}</span>
                   <span className="step-indicator" />

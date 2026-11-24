@@ -172,6 +172,14 @@ button {
   background: #f2f3fa;
 }
 
+.atlas-nav-item:disabled,
+.atlas-nav-item:disabled:hover,
+.atlas-nav-item:disabled.active {
+  cursor: default;
+  background: transparent;
+  opacity: 0.55;
+}
+
 .atlas-content {
   display: flex;
   min-width: 0;
@@ -218,6 +226,13 @@ button {
 
 .atlas-shortcuts button:hover {
   box-shadow: 0 8px 20px rgba(31, 35, 48, 0.08);
+}
+
+.atlas-shortcuts button:disabled,
+.atlas-shortcuts button:disabled:hover {
+  cursor: default;
+  box-shadow: none;
+  opacity: 0.55;
 }
 
 .atlas-shortcut-icon,
@@ -373,6 +388,15 @@ h1 {
 .application-step:disabled {
   cursor: default;
   opacity: 1;
+}
+
+.application-step:disabled,
+.application-step:disabled:hover,
+.application-step:disabled:focus,
+.application-step:disabled:active {
+  pointer-events: none;
+  background: transparent;
+  box-shadow: none;
 }
 
 .graduation-date-prompt {

@@ -28,6 +28,7 @@ export default function Commencement({ onNavigateToDashboard, onNavigateToDegree
             <button
               key={item.label}
               type="button"
+              disabled={['Payments & Reimbursements', 'Travel', 'Profile'].includes(item.label)}
               className={`atlas-nav-item ${item.label === 'Commencement' ? 'active' : ''}`}
               onClick={() => {
                 if (item.label === 'Dashboard') onNavigateToDashboard()

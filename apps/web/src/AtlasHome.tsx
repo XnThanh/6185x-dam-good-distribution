@@ -30,6 +30,7 @@ export default function AtlasHome({ onNavigateToDegree, onNavigateToCommencement
             <button
               key={item.label}
               type="button"
+              disabled={['Payments & Reimbursements', 'Travel', 'Profile'].includes(item.label)}
               className={`atlas-nav-item ${item.label === 'Dashboard' ? 'active' : ''}`}
               onClick={() => {
                 if (item.label === 'Degree Application') onNavigateToDegree()
@@ -50,6 +51,7 @@ export default function AtlasHome({ onNavigateToDegree, onNavigateToCommencement
             <button
               key={shortcut.label}
               type="button"
+              disabled={['Payments & Reimbursements', 'Travel', 'Profile'].includes(shortcut.label)}
               onClick={() => {
                 if (shortcut.label === 'Degree Application') onNavigateToDegree()
                 if (shortcut.label === 'Commencement') onNavigateToCommencement()
