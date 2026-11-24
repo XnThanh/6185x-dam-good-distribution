@@ -14,8 +14,8 @@ CREATE TABLE IF NOT EXISTS ceremonies (
 );
 
 CREATE TABLE IF NOT EXISTS students (
-  mit_id        CHAR(9) PRIMARY KEY,
-  kerberos      TEXT UNIQUE NOT NULL,
+  student_id        CHAR(9) PRIMARY KEY,
+  student_kerb  TEXT UNIQUE NOT NULL,                  -- secondary key (report table b)
   display_name  TEXT NOT NULL,
   email         TEXT NOT NULL,
   arm_eligible  BOOLEAN NOT NULL DEFAULT FALSE
@@ -23,14 +23,14 @@ CREATE TABLE IF NOT EXISTS students (
 
 CREATE TABLE IF NOT EXISTS ticket_requests (
   ceremony_id    SMALLINT NOT NULL REFERENCES ceremonies(id),
-  mit_id         CHAR(9)  NOT NULL REFERENCES students(mit_id),
+  student_id         CHAR(9)  NOT NULL REFERENCES students(student_id),
   num_requested  SMALLINT NOT NULL,
   num_assigned   SMALLINT NOT NULL,
   active         BOOLEAN  NOT NULL DEFAULT TRUE,
   version        INT      NOT NULL DEFAULT 0,
   last_run_id    BIGINT,
   updated_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
-  PRIMARY KEY (ceremony_id, mit_id),
+  PRIMARY KEY (ceremony_id, student_id),
   CHECK (num_requested BETWEEN 0 AND 50),
   CHECK (num_assigned >= 0 AND num_assigned <= num_requested),
   CHECK (active OR num_assigned = 0)
@@ -39,11 +39,11 @@ CREATE TABLE IF NOT EXISTS ticket_requests (
 CREATE TABLE IF NOT EXISTS request_events (
   id             BIGSERIAL PRIMARY KEY,
   ceremony_id    SMALLINT NOT NULL,
-  mit_id         CHAR(9)  NOT NULL,
+  student_id         CHAR(9)  NOT NULL,
   old_requested  SMALLINT,
   new_requested  SMALLINT NOT NULL,
   source         TEXT NOT NULL,
-  actor          TEXT NOT NULL,
+  actor          TEXT NOT NULL,                        -- student_id (or admin) who made the change
   at             TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -63,11 +63,11 @@ CREATE TABLE IF NOT EXISTS allocation_runs (
 
 CREATE TABLE IF NOT EXISTS allocation_changes (
   run_id        BIGINT  NOT NULL REFERENCES allocation_runs(id),
-  mit_id        CHAR(9) NOT NULL,
+  student_id        CHAR(9) NOT NULL,
   old_assigned  SMALLINT NOT NULL,
   new_assigned  SMALLINT NOT NULL,
   via_lottery   BOOLEAN NOT NULL,
-  PRIMARY KEY (run_id, mit_id)
+  PRIMARY KEY (run_id, student_id)
 );
 
 CREATE TABLE IF NOT EXISTS outbox (

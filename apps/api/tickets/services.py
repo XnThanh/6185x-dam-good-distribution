@@ -35,7 +35,7 @@ async def connect() -> psycopg.AsyncConnection:
 
 # --------------------------------------------------------------------------- reads
 
-async def get_my_request(conn, slug: str, kerberos: str) -> dict:
+async def get_my_request(conn, slug: str, student_id: str) -> dict:
     cur = await conn.execute(
         """
         SELECT c.slug AS ceremony, c.status AS phase, c.baseline_per_student AS baseline,
@@ -43,18 +43,17 @@ async def get_my_request(conn, slug: str, kerberos: str) -> dict:
                r.num_assigned AS assigned, r.version,
                (SELECT max(finished_at) FROM allocation_runs WHERE ceremony_id = c.id) AS last_run_at,
                (SELECT max(e.at) FROM request_events e
-                 WHERE e.ceremony_id = c.id AND e.mit_id = r.mit_id
+                 WHERE e.ceremony_id = c.id AND e.student_id = r.student_id
                    AND e.new_requested > coalesce(e.old_requested, 0)) AS last_increase_at
         FROM ticket_requests r
         JOIN ceremonies c ON c.id = r.ceremony_id
-        JOIN students s   ON s.mit_id = r.mit_id
-        WHERE c.slug = %s AND s.kerberos = %s AND r.active
+        WHERE c.slug = %s AND r.student_id = %s AND r.active   -- primary-key lookup
         """,
-        (slug, kerberos),
+        (slug, student_id),
     )
     row = await cur.fetchone()
     if row is None:
-        raise NotFound(f"No ticket request for {kerberos} in {slug}")
+        raise NotFound(f"No ticket request for student {student_id} in {slug}")
     row["status"] = _status(row)
     return row
 
@@ -91,7 +90,7 @@ async def summary(conn, slug: str) -> dict:
 
 # --------------------------------------------------------------------------- student edit (§8)
 
-async def update_request(conn, slug: str, kerberos: str, requested: int,
+async def update_request(conn, slug: str, student_id: str, requested: int,
                          expected_version: int, source: str = "commencement_page") -> dict:
     async with conn.transaction():
         await conn.execute("SET LOCAL lock_timeout = '5s'")
@@ -109,9 +108,9 @@ async def update_request(conn, slug: str, kerberos: str, requested: int,
         cur = await conn.execute(
             """
             WITH old AS (
-              SELECT r.mit_id, r.num_requested
-              FROM ticket_requests r JOIN students s ON s.mit_id = r.mit_id
-              WHERE r.ceremony_id = %(c)s AND s.kerberos = %(k)s AND r.active
+              SELECT r.student_id, r.num_requested
+              FROM ticket_requests r
+              WHERE r.ceremony_id = %(c)s AND r.student_id = %(s)s AND r.active
               FOR UPDATE OF r
             )
             UPDATE ticket_requests r
@@ -120,20 +119,85 @@ async def update_request(conn, slug: str, kerberos: str, requested: int,
                    version       = r.version + 1,
                    updated_at    = now()
               FROM old
-             WHERE r.ceremony_id = %(c)s AND r.mit_id = old.mit_id AND r.version = %(v)s
-            RETURNING r.mit_id, old.num_requested AS old_requested
+             WHERE r.ceremony_id = %(c)s AND r.student_id = old.student_id AND r.version = %(v)s
+            RETURNING r.student_id, old.num_requested AS old_requested
             """,
-            {"c": c["id"], "k": kerberos, "n": requested, "v": expected_version},
+            {"c": c["id"], "s": student_id, "n": requested, "v": expected_version},
         )
         row = await cur.fetchone()
         if row is None:
             raise Conflict("stale-version", "Your request changed elsewhere; reload and try again.")
         await conn.execute(
-            """INSERT INTO request_events (ceremony_id, mit_id, old_requested, new_requested, source, actor)
+            """INSERT INTO request_events (ceremony_id, student_id, old_requested, new_requested, source, actor)
                VALUES (%s, %s, %s, %s, %s, %s)""",
-            (c["id"], row["mit_id"], row["old_requested"], requested, source, kerberos),
+            (c["id"], row["student_id"], row["old_requested"], requested, source, student_id),
         )
-    return await get_my_request(conn, slug, kerberos)
+    return await get_my_request(conn, slug, student_id)
+
+
+# --------------------------------------------------------------------------- degree application (from Atlas)
+
+async def submit_from_degree_app(conn, slug: str, student: dict, requested: int) -> dict:
+    """Atlas forwards the number a student entered in the degree application.
+
+    Creates the student and their request on first submission (starting at
+    min(requested, baseline)); later submissions update the request like a student edit.
+    """
+    async with conn.transaction():
+        await conn.execute("SET LOCAL lock_timeout = '5s'")
+        cur = await conn.execute(
+            """SELECT id, status, max_request, baseline_per_student
+               FROM ceremonies WHERE slug = %s FOR SHARE""",
+            (slug,),
+        )
+        c = await cur.fetchone()
+        if c is None:
+            raise NotFound(slug)
+        if c["status"] not in EDITABLE_PHASES:
+            raise Conflict("frozen", "Ticket requests are closed for this ceremony.")
+        if not 0 <= requested <= c["max_request"]:
+            raise ValueError(f"requested must be between 0 and {c['max_request']}")
+
+        # Keep our copy of the student's Atlas profile up to date.
+        await conn.execute(
+            """INSERT INTO students (student_id, student_kerb, display_name, email, arm_eligible)
+               VALUES (%(student_id)s, %(student_kerb)s, %(display_name)s, %(email)s, %(arm_eligible)s)
+               ON CONFLICT (student_id) DO UPDATE
+                 SET student_kerb = EXCLUDED.student_kerb, display_name = EXCLUDED.display_name,
+                     email = EXCLUDED.email, arm_eligible = EXCLUDED.arm_eligible""",
+            student,
+        )
+        cur = await conn.execute(
+            """SELECT num_requested FROM ticket_requests
+               WHERE ceremony_id = %s AND student_id = %s FOR UPDATE""",
+            (c["id"], student["student_id"]),
+        )
+        existing = await cur.fetchone()
+        if existing is None:
+            await conn.execute(
+                """INSERT INTO ticket_requests (ceremony_id, student_id, num_requested, num_assigned)
+                   VALUES (%s, %s, %s, LEAST(%s, %s))""",
+                (c["id"], student["student_id"], requested, requested, c["baseline_per_student"]),
+            )
+        else:
+            await conn.execute(
+                """UPDATE ticket_requests
+                      SET num_requested = %(n)s,
+                          -- releases apply immediately; a re-activated (withdrawn) request starts at baseline
+                          num_assigned  = CASE WHEN active THEN LEAST(num_assigned, %(n)s)
+                                               ELSE LEAST(%(n)s, %(b)s) END,
+                          active        = TRUE,
+                          version       = version + 1,
+                          updated_at    = now()
+                    WHERE ceremony_id = %(c)s AND student_id = %(s)s""",
+                {"n": requested, "b": c["baseline_per_student"], "c": c["id"], "s": student["student_id"]},
+            )
+        await conn.execute(
+            """INSERT INTO request_events (ceremony_id, student_id, old_requested, new_requested, source, actor)
+               VALUES (%s, %s, %s, %s, 'degree_app', 'atlas')""",
+            (c["id"], student["student_id"], existing and existing["num_requested"], requested),
+        )
+    return await get_my_request(conn, slug, student["student_id"])
 
 
 # --------------------------------------------------------------------------- allocation round (§7, §8)
@@ -148,19 +212,19 @@ async def run_allocation(conn, slug: str, kind: str = "manual", dry_run: bool = 
             raise NotFound(slug)
 
         cur = await conn.execute(
-            """SELECT r.mit_id, r.num_requested, r.num_assigned, r.active, s.email, s.display_name
-               FROM ticket_requests r JOIN students s ON s.mit_id = r.mit_id
+            """SELECT r.student_id, r.num_requested, r.num_assigned, r.active, s.email, s.display_name
+               FROM ticket_requests r JOIN students s ON s.student_id = r.student_id
                WHERE r.ceremony_id = %s""",
             (c["id"],),
         )
         rows = await cur.fetchall()
         capacity = c["baseline_per_student"] * len(rows) + c["extra_capacity"]
-        claims = [Claim(r["mit_id"], r["num_requested"] if r["active"] else 0, r["num_assigned"])
+        claims = [Claim(r["student_id"], r["num_requested"] if r["active"] else 0, r["num_assigned"])
                   for r in rows]
         seed = secrets.token_bytes(32)
         result = redistribute(claims, capacity, seed)
 
-        by_id = {r["mit_id"]: r for r in rows}
+        by_id = {r["student_id"]: r for r in rows}
         changed = [(sid, by_id[sid]["num_assigned"], new)
                    for sid, new in result.assigned.items() if new != by_id[sid]["num_assigned"]]
         out = {
@@ -187,12 +251,12 @@ async def run_allocation(conn, slug: str, kind: str = "manual", dry_run: bool = 
             """UPDATE ticket_requests t
                   SET num_assigned = v.a, last_run_id = %s, updated_at = now()
                  FROM unnest(%s::bpchar[], %s::int[]) AS v(id, a)
-                WHERE t.ceremony_id = %s AND t.mit_id = v.id""",
+                WHERE t.ceremony_id = %s AND t.student_id = v.id""",
             (run_id, [s for s, _, _ in changed], [n for _, _, n in changed], c["id"]),
         )
         async with conn.cursor() as cur:
             await cur.executemany(
-                """INSERT INTO allocation_changes (run_id, mit_id, old_assigned, new_assigned, via_lottery)
+                """INSERT INTO allocation_changes (run_id, student_id, old_assigned, new_assigned, via_lottery)
                    VALUES (%s, %s, %s, %s, %s)""",
                 [(run_id, s, o, n, s in result.lottery_winners) for s, o, n in changed],
             )

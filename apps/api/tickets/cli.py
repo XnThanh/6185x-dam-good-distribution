@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from tickets import jobs, services
-from tickets.mock_atlas import fake_student
+from tickets.mock_atlas import resolve_student
 
 
 async def migrate() -> None:
@@ -59,24 +59,24 @@ async def seed(slug: str, n: int, worst_case: bool) -> None:
             for table in ("allocation_runs", "request_events", "ticket_requests"):
                 await conn.execute(f"DELETE FROM {table} WHERE ceremony_id = %s", (cid,))
 
-            students = [fake_student(i) for i in range(n)]
+            students = [resolve_student(f"9{i:08d}") for i in range(n)]
             async with conn.cursor() as cur:
                 await cur.executemany(
-                    """INSERT INTO students (mit_id, kerberos, display_name, email, arm_eligible)
-                       VALUES (%(mit_id)s, %(kerberos)s, %(display_name)s, %(email)s, %(arm_coalition)s)
-                       ON CONFLICT (mit_id) DO NOTHING""",
+                    """INSERT INTO students (student_id, student_kerb, display_name, email, arm_eligible)
+                       VALUES (%(student_id)s, %(student_kerb)s, %(display_name)s, %(email)s, %(arm_eligible)s)
+                       ON CONFLICT (student_id) DO NOTHING""",
                     students,
                 )
                 rows = []
                 for s in students:
                     w = wanted()
-                    rows.append((cid, s["mit_id"], w, min(w, 4)))
+                    rows.append((cid, s["student_id"], w, min(w, 4)))
                 await cur.executemany(
-                    """INSERT INTO ticket_requests (ceremony_id, mit_id, num_requested, num_assigned)
+                    """INSERT INTO ticket_requests (ceremony_id, student_id, num_requested, num_assigned)
                        VALUES (%s, %s, %s, %s)""",
                     rows,
                 )
-    print(f"seeded {n} students into {slug} (log in as s0000 .. s{n - 1:04d})")
+    print(f"seeded {n} students into {slug} (student IDs 900000000 .. 9{n - 1:08d})")
 
 
 async def run(slug: str, dry_run: bool) -> None:

@@ -11,7 +11,7 @@ from tickets import cli, services
 from tickets.main import app
 
 SLUG = "test-ceremony"
-U = {"X-Dev-User": "s0003"}
+U = {"X-Dev-Student-Id": "900000003"}
 
 
 @pytest.fixture(scope="module")
@@ -64,8 +64,9 @@ def test_concurrent_edits_and_round(client):
     async def scenario():
         async def edit(i: int):
             async with await services.connect() as conn:
-                mine = await services.get_my_request(conn, SLUG, f"s{i:04d}")
-                await services.update_request(conn, SLUG, f"s{i:04d}", (i % 9) + 1, mine["version"])
+                sid = f"9{i:08d}"
+                mine = await services.get_my_request(conn, SLUG, sid)
+                await services.update_request(conn, SLUG, sid, (i % 9) + 1, mine["version"])
 
         async def round_():
             async with await services.connect() as conn:

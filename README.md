@@ -24,7 +24,7 @@ Note: You might need to change your settings in Docker Desktop if docker can't r
 | ------------------------------------ | ------------------------------------------------------ |
 | API + interactive docs               | http://localhost:8000/docs                             |
 | Fake inbox (emails the system sends) | http://localhost:8025                                  |
-| Mock Atlas                           | http://localhost:8001/atlas/s0001                      |
+| Mock Atlas                           | http://localhost:8001/atlas/900000001                  |
 | Postgres                             | `localhost:5432`, user `dgd`, password `dgd`, db `dgd` |
 
 Stop with `Ctrl+C`. `docker compose down -v` also wipes the database.
@@ -61,22 +61,39 @@ Databse: dgd
 
 ## Try the API as a student
 
-In http://localhost:8000/docs, every student endpoint takes an `X-Dev-User` header:
-use any seeded kerberos, e.g. `s0001`. (Dev-only login; real auth comes from Atlas.)
+In http://localhost:8000/docs, every student endpoint takes an `X-Dev-Student-Id` header:
+use any seeded 9-digit student ID, e.g. `900000001`. (Dev-only login; real auth comes from Atlas.)
 
 1. `GET /api/v1/ceremonies/undergrad-2027/my-request` — note the `version`
 2. `PUT` the same path with `{"requested": 7, "version": <that version>}` — status becomes `pending`
 3. `POST /admin/v1/ceremonies/undergrad-2027/runs` with `{}` — then GET again
 
-The Mock Atlas also exposes ticket request calls:
+The Mock Atlas also exposes the report's ticket request calls (http://localhost:8001/docs).
+Like the real degree application would, they don't store anything in Atlas: they forward
+to our API's `/internal/v1/ceremonies/{slug}/requests/{student_id}` routes, so the request
+lands in our database and the allocation rounds see it.
 
-1. `GET /atlas/request-ticket?user_id=s0001` or with `X-Dev-User: s0001`
-2. `POST /atlas/request-ticket` with `{"user_id":"s0001","requested":7}`
+1. `GET /atlas/request-ticket?student_id=900000001` or with `X-Dev-Student-Id: 900000001`
+2. `POST /atlas/request-ticket` with `{"student_id":"900000001","requested":7}`
+   (a new student ID, e.g. `900005000`, is created with the baseline 4 tickets)
+
+Both take an optional `ceremony` (default `undergrad-2027`). `/internal` routes require the
+`X-Service-Token` header (`INTERNAL_API_TOKEN`, default `dev-internal-token`).
 
 ## Tests
 
 ```bash
 docker compose run --rm api pytest
+```
+
+## Resetting database after scheme change
+
+`schema.sql` only creates tables that don't exist yet, so after a schema change wipe the old data and start fresh:
+
+```bash
+docker compose down -v
+docker compose up --build
+docker compose exec api python -m tickets.cli seed --students 1100
 ```
 
 ## Day-to-day
@@ -89,6 +106,7 @@ docker compose run --rm api pytest
 ## Adding the React frontend
 
 ```docker compose --profile web up                   # http://localhost:5173
+
 ```
 
 ## Layout
