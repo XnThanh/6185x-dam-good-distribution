@@ -13,6 +13,7 @@ import uvicorn
 from fastapi.testclient import TestClient
 
 from tickets import cli, mock_atlas, services
+from globals import BASELINE_TICKETS
 from tickets.main import app as api_app
 from tickets.settings import settings
 
@@ -73,7 +74,7 @@ def test_new_student_is_created_with_baseline(atlas):
                        json={"student_id": "900000500", "requested": 6, "ceremony": SLUG})
     assert first.status_code == 200
     assert first.json()["requested"] == 6
-    assert first.json()["assigned"] == 4          # baseline; extras come from a round
+    assert first.json()["assigned"] == BASELINE_TICKETS   # extras come from a round
     assert first.json()["status"] == "pending"
 
 
@@ -88,7 +89,7 @@ def test_allocation_round_sees_atlas_submissions(atlas):
     assert result["pool_before"] > 0
 
     after = atlas.get("/atlas/request-ticket", params={"student_id": "900000002", "ceremony": SLUG}).json()
-    assert after["assigned"] >= 4
+    assert after["assigned"] >= BASELINE_TICKETS
 
 
 def test_errors_pass_through(atlas):
@@ -106,6 +107,6 @@ def test_kerberos_is_not_an_identifier(atlas):
 
 def test_internal_routes_need_the_service_token(api_url):
     r = httpx.put(f"{api_url}/internal/v1/ceremonies/{SLUG}/requests/900000001",
-                  json={"student": mock_atlas.resolve_student("900000001"), "requested": 4},
+                  json={"student": mock_atlas.resolve_student("900000001"), "requested": BASELINE_TICKETS},
                   headers={"X-Service-Token": "wrong"})
     assert r.status_code == 401

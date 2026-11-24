@@ -5,7 +5,7 @@ CREATE TABLE IF NOT EXISTS ceremonies (
   id                    SMALLSERIAL PRIMARY KEY,
   slug                  TEXT UNIQUE NOT NULL,
   name                  TEXT NOT NULL,
-  baseline_per_student  SMALLINT NOT NULL DEFAULT 4,
+  baseline_per_student  SMALLINT NOT NULL DEFAULT 4,   -- cli seed sets this from globals.BASELINE_TICKETS
   max_request           SMALLINT NOT NULL DEFAULT 10,
   extra_capacity        INT NOT NULL DEFAULT 0,
   freeze_at             TIMESTAMPTZ NOT NULL,

@@ -7,6 +7,7 @@ Atlas owns student data; our service owns ticket requests. So the request-ticket
 below don't store anything here: like the real degree application would, they forward
 to our API's /internal routes, which write to the database the allocation rounds use.
 """
+import random
 from collections.abc import Generator
 from contextlib import contextmanager
 
@@ -14,16 +15,14 @@ import httpx
 from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
+from globals import ARM_ELIGIBLE_RATE, BASELINE_TICKETS, RANDOM_SEED, DEFAULT_CEREMONY
 from tickets.settings import settings
 
 app = FastAPI(title="Mock Atlas")
 
-DEFAULT_CEREMONY = "undergrad-2027"
-
-
 class TicketRequestPayload(BaseModel):
     student_id: str = Field(description="9-digit student ID, for example 900000001")
-    requested: int = Field(default=4, ge=0, le=50)
+    requested: int = Field(default=BASELINE_TICKETS, ge=0, le=50)
     ceremony: str = Field(default=DEFAULT_CEREMONY)
 
 
@@ -37,7 +36,8 @@ def resolve_student(student_id: str) -> dict:
         "student_kerb": f"s{i:04d}",
         "display_name": f"Student {i:04d}",
         "email": f"s{i:04d}@mit.edu",
-        "arm_eligible": i % 7 == 0,   # ~14% eligible for the ARM subsidy
+        # Same answer for a student every time, and about ARM_ELIGIBLE_RATE of students overall.
+        "arm_eligible": random.Random(f"arm:{RANDOM_SEED}:{i}").random() < ARM_ELIGIBLE_RATE,
     }
 
 

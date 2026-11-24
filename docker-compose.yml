@@ -8,8 +8,7 @@ x-api: &api # shared settings for every container built from apps/api
   image: dgd-api:dev
   env_file: .env
   volumes:
-    - ./apps/api/tickets:/app/tickets # live code: edits apply without rebuilding
-    - ./apps/api/tests:/app/tests
+    - ./apps/api:/app # live code (tickets/, tests/, globals.py): edits apply without rebuilding
 
 services:
   postgres:

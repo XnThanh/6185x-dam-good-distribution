@@ -11,6 +11,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install -r requirements.txt
 
+COPY globals.py .
 COPY tickets ./tickets
 COPY tests ./tests
 
