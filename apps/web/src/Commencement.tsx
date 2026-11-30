@@ -1,11 +1,45 @@
 import { useEffect, useState } from 'react'
+import './Commencement.css'
 
 const requestUrl = '/api/v1/ceremonies/undergrad-2027/my-request'
+const ticketsUrl = '/api/v1/ceremonies/undergrad-2027/my-tickets/qr-codes'
 
 type TicketRequest = {
   requested: number
   assigned: number
   version: number
+}
+
+type CurrentTicketRequest = TicketRequest & {
+  qr_codes_available: boolean
+  qr_codes_available_on: string
+}
+
+type GuestTicket = {
+  number: number
+  qr_code: string
+}
+
+async function fetchGuestTickets(studentId: string): Promise<GuestTicket[]> {
+  const response = await fetch(ticketsUrl, {
+    headers: { 'X-Dev-Student-Id': studentId },
+  })
+  if (!response.ok) {
+    throw new Error(`Could not load guest ticket QR codes (${response.status}): ${await response.text()}`)
+  }
+  const data = await response.json() as { tickets: GuestTicket[] }
+  return data.tickets
+}
+
+function formatQrReleaseDate(date: string): string {
+  const [year, month, day] = date.split('-').map(Number)
+  return new Intl.DateTimeFormat('en-US', {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(Date.UTC(year, month - 1, day)))
 }
 
 type CommencementProps = {
@@ -33,6 +67,10 @@ export default function Commencement({
   const [ticketCount, setTicketCount] = useState<number | null>(null)
   const [currentRequested, setCurrentRequested] = useState<number | null>(null)
   const [assignedCount, setAssignedCount] = useState(0)
+  const [guestTickets, setGuestTickets] = useState<GuestTicket[]>([])
+  const [isLoadingTickets, setIsLoadingTickets] = useState(true)
+  const [qrCodesAvailable, setQrCodesAvailable] = useState(false)
+  const [qrCodesAvailableOn, setQrCodesAvailableOn] = useState('2027-05-24')
   const [version, setVersion] = useState<number | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
@@ -44,11 +82,19 @@ export default function Commencement({
 
     const loadRequest = async () => {
       setIsLoading(true)
+      setIsLoadingTickets(true)
+      setGuestTickets([])
+      setAssignedCount(0)
+      setTicketCount(null)
+      setCurrentRequested(null)
+      setVersion(null)
+      setQrCodesAvailable(false)
       setRequestError('')
 
       if (!studentId) {
         setRequestError('Open this page from Atlas to load your student ID.')
         setIsLoading(false)
+        setIsLoadingTickets(false)
         return
       }
 
@@ -60,19 +106,29 @@ export default function Commencement({
           throw new Error(`Could not load the current request (${response.status}): ${await response.text()}`)
         }
 
-        const request = await response.json() as TicketRequest
+        const request = await response.json() as CurrentTicketRequest
         if (isCurrent) {
           setTicketCount(request.requested)
           setCurrentRequested(request.requested)
           setAssignedCount(request.assigned)
           setVersion(request.version)
+          setQrCodesAvailable(request.qr_codes_available)
+          setQrCodesAvailableOn(request.qr_codes_available_on)
+        }
+
+        if (request.qr_codes_available && request.assigned > 0) {
+          const tickets = await fetchGuestTickets(studentId)
+          if (isCurrent) setGuestTickets(tickets)
         }
       } catch (error) {
         if (isCurrent) {
-          setRequestError(error instanceof Error ? error.message : 'Could not load the current request.')
+          setRequestError(error instanceof Error ? error.message : 'Could not load commencement tickets.')
         }
       } finally {
-        if (isCurrent) setIsLoading(false)
+        if (isCurrent) {
+          setIsLoading(false)
+          setIsLoadingTickets(false)
+        }
       }
     }
 
@@ -108,6 +164,20 @@ export default function Commencement({
       setAssignedCount(request.assigned)
       setVersion(request.version)
       setSaveMessage('Your ticket request has been saved.')
+      if (qrCodesAvailable && request.assigned > 0) {
+        setIsLoadingTickets(true)
+        try {
+          setGuestTickets(await fetchGuestTickets(studentId))
+        } catch (error) {
+          setRequestError(error instanceof Error
+            ? `Your request was saved, but ${error.message}`
+            : 'Your request was saved, but your QR codes could not be refreshed.')
+        } finally {
+          setIsLoadingTickets(false)
+        }
+      } else {
+        setGuestTickets([])
+      }
     } catch (error) {
       setRequestError(error instanceof Error ? error.message : 'Could not save the request.')
     } finally {
@@ -154,6 +224,27 @@ export default function Commencement({
             <>
               <p className="tickets-status tickets-status-allotted">{assignedCount} guest tickets</p>
               <p className="tickets-description">Your allotted guest tickets have been confirmed.</p>
+              {qrCodesAvailable ? (
+                <>
+                  <h3 className="guest-ticket-heading">Guest ticket QR codes</h3>
+                  {isLoadingTickets ? (
+                    <p className="tickets-description">Loading your QR codes...</p>
+                  ) : (
+                    <div className="guest-ticket-codes">
+                      {guestTickets.map((ticket) => (
+                        <figure className="guest-ticket-code" key={ticket.number}>
+                          <img src={ticket.qr_code} alt={`QR code for guest ticket ${ticket.number}`} />
+                          <figcaption>Guest ticket {ticket.number}</figcaption>
+                        </figure>
+                      ))}
+                    </div>
+                  )}
+                </>
+              ) : (
+                <p className="tickets-description">
+                  QR codes will be available on {formatQrReleaseDate(qrCodesAvailableOn)}.
+                </p>
+              )}
             </>
           ) : (
             <>

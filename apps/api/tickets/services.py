@@ -5,8 +5,9 @@ import asyncio
 import json
 import secrets
 import smtplib
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from email.message import EmailMessage
+from zoneinfo import ZoneInfo
 
 import psycopg
 from psycopg.rows import dict_row
@@ -15,6 +16,12 @@ from tickets.domain.allocation import ALGORITHM_VERSION, Claim, redistribute
 from tickets.settings import settings
 
 EDITABLE_PHASES = ("collecting", "redistributing")
+QR_CODES_AVAILABLE_ON = date(2027, 5, 24)
+
+
+def qr_codes_available(today: date | None = None) -> bool:
+    current_date = today or datetime.now(ZoneInfo(settings.timezone)).date()
+    return current_date == QR_CODES_AVAILABLE_ON
 
 
 class NotFound(Exception):
@@ -56,6 +63,46 @@ async def get_my_request(conn, slug: str, student_id: str) -> dict:
         raise NotFound(f"No ticket request for student {student_id} in {slug}")
     row["status"] = _status(row)
     return row
+
+
+async def get_my_tickets(conn, slug: str, student_id: str) -> list[dict]:
+    async with conn.transaction():
+        cur = await conn.execute(
+            """
+            SELECT c.id AS ceremony_id, r.num_assigned
+            FROM ceremonies c
+            JOIN ticket_requests r ON r.ceremony_id = c.id
+            WHERE c.slug = %s AND r.student_id = %s AND r.active
+            FOR SHARE OF c
+            FOR UPDATE OF r
+            """,
+            (slug, student_id),
+        )
+        request = await cur.fetchone()
+        if request is None:
+            raise NotFound(f"No ticket request for student {student_id} in {slug}")
+
+        cur = await conn.execute(
+            """SELECT id, token FROM guest_tickets
+               WHERE ceremony_id = %s AND student_id = %s ORDER BY id FOR UPDATE""",
+            (request["ceremony_id"], student_id),
+        )
+        tickets = await cur.fetchall()
+        assigned = request["num_assigned"]
+        if len(tickets) > assigned:
+            removed_ids = [ticket["id"] for ticket in tickets[assigned:]]
+            await conn.execute("DELETE FROM guest_tickets WHERE id = ANY(%s)", (removed_ids,))
+            tickets = tickets[:assigned]
+
+        for _ in range(assigned - len(tickets)):
+            cur = await conn.execute(
+                """INSERT INTO guest_tickets (ceremony_id, student_id, token)
+                   VALUES (%s, %s, %s) RETURNING id, token""",
+                (request["ceremony_id"], student_id, secrets.token_urlsafe(32)),
+            )
+            tickets.append(await cur.fetchone())
+
+    return tickets
 
 
 def _status(r: dict) -> str:

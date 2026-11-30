@@ -1,0 +1,100 @@
+.atlas-page {
+  display: flex;
+  width: 100%;
+  min-height: 100vh;
+  background: #f2f3fa;
+}
+
+.atlas-content {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 24px;
+  padding: 60px 40px 40px 241px;
+}
+
+.atlas-content h1 {
+  margin: 0;
+  color: #080808;
+  font-size: 34px;
+  line-height: 40px;
+  letter-spacing: -1.1px;
+}
+
+.atlas-shortcuts {
+  display: flex;
+  max-width: 914px;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.atlas-shortcuts button {
+  display: flex;
+  width: 298px;
+  height: 174px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 20px;
+  background: #fff;
+  color: #080808;
+  cursor: pointer;
+  font-size: 20px;
+  line-height: 24px;
+  letter-spacing: -0.4px;
+  text-align: center;
+}
+
+.atlas-shortcuts button:hover {
+  box-shadow: 0 8px 20px rgba(31, 35, 48, 0.08);
+}
+
+.atlas-shortcuts button:disabled,
+.atlas-shortcuts button:disabled:hover {
+  cursor: default;
+  box-shadow: none;
+  opacity: 0.55;
+}
+
+.atlas-shortcut-icon,
+.atlas-shortcut-icon img {
+  width: 48px;
+  height: 48px;
+}
+
+.atlas-shortcut-icon img {
+  display: block;
+}
+
+.atlas-shortcuts button > span:last-child {
+  max-width: 260px;
+  white-space: nowrap;
+}
+
+@media (max-width: 1100px) {
+  .atlas-content {
+    padding-left: 80px;
+  }
+}
+
+@media (max-width: 760px) {
+  .atlas-page {
+    min-height: 100vh;
+  }
+
+  .atlas-content {
+    padding: 40px 24px;
+  }
+
+  .atlas-content h1 {
+    font-size: 28px;
+  }
+
+  .atlas-shortcuts button {
+    width: min(298px, 100%);
+  }
+}

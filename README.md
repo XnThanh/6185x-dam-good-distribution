@@ -64,9 +64,11 @@ Databse: dgd
 In http://localhost:8000/docs, every student endpoint takes an `X-Dev-Student-Id` header:
 use any seeded 9-digit student ID, e.g. `900000001`. (Dev-only login; real auth comes from Atlas.)
 
-1. `GET /api/v1/ceremonies/undergrad-2027/my-request` — note the `version`
+1. `GET /api/v1/ceremonies/undergrad-2027/my-request` — note the `version`; the response also indicates whether QR codes are available
 2. `PUT` the same path with `{"requested": 7, "version": <that version>}` — status becomes `pending`
 3. `POST /admin/v1/ceremonies/undergrad-2027/runs` with `{}` — then GET again
+4. `GET /api/v1/ceremonies/undergrad-2027/my-tickets` — returns ticket numbers without QR images
+5. `GET /api/v1/ceremonies/undergrad-2027/my-tickets/qr-codes` — returns QR images only on Monday, May 24, 2027 (America/New_York)
 
 The Mock Atlas also exposes the report's ticket request calls (http://localhost:8001/docs).
 Like the real degree application would, they don't store anything in Atlas: they forward
@@ -131,4 +133,11 @@ apps/api/tickets/
   mock_atlas.py           fake Atlas student API
   schema.sql              tables
 apps/api/tests/           pytest
+apps/web/src/
+  App.tsx                 page routing
+  AtlasHome.tsx / AtlasHome.css
+  DegreeApplication.tsx / DegreeApplication.css
+  Commencement.tsx / Commencement.css
+  TicketRedistribution.tsx / TicketRedistribution.css
+  styles.css              shared browser reset and layout styles
 ```

@@ -1,0 +1,268 @@
+.commencement-page {
+  display: flex;
+  width: 100%;
+  min-height: 100vh;
+  background: #fff;
+}
+
+.commencement-content {
+  width: 100%;
+  min-width: 0;
+  padding: 49px 40px 40px 133px;
+  background: #fafafa;
+}
+
+.commencement-content h1 {
+  margin: 0;
+  color: #111;
+  font-size: 28px;
+  line-height: 34px;
+  letter-spacing: -0.5px;
+}
+
+.commencement-term {
+  display: block;
+  margin: 10px 0 18px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #5947b5;
+  font-size: 14px;
+  line-height: 18px;
+  text-align: left;
+}
+
+.commencement-allocation-card,
+.commencement-update-card {
+  width: 100%;
+  max-width: 970px;
+  border: 1px solid #e8e8e8;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.commencement-allocation-card {
+  min-height: 142px;
+  padding: 24px 23px;
+}
+
+.commencement-update-card {
+  min-height: 352px;
+  margin-top: 24px;
+  padding: 24px 24px;
+}
+
+.commencement-allocation-card h2,
+.commencement-update-card h2 {
+  margin: 0;
+  color: #111;
+  font-size: 20px;
+  line-height: 24px;
+  font-weight: 700;
+}
+
+.tickets-status {
+  margin: 10px 0 13px;
+  color: #5947b5;
+  font-size: 24px;
+  line-height: 29px;
+  font-weight: 500;
+}
+
+.tickets-description,
+.tickets-update-description,
+.tickets-current,
+.tickets-availability {
+  color: #555;
+  font-size: 14px;
+  line-height: 18px;
+}
+
+.guest-ticket-heading {
+  margin: 20px 0 12px;
+  color: #111;
+  font-size: 16px;
+  line-height: 20px;
+}
+
+.guest-ticket-codes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.guest-ticket-code {
+  width: 144px;
+  margin: 0;
+  padding: 10px;
+  border: 1px solid #e8e8e8;
+  border-radius: 6px;
+  text-align: center;
+}
+
+.guest-ticket-code img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.guest-ticket-code figcaption {
+  margin-top: 6px;
+  color: #555;
+  font-size: 13px;
+}
+
+.tickets-description,
+.tickets-update-description {
+  margin: 0;
+}
+
+.tickets-update-description {
+  margin-top: 10px;
+}
+
+.tickets-update-description a {
+  color: #5947b5;
+  text-decoration: underline;
+}
+
+.commencement-update-card label {
+  display: block;
+  margin-top: 22px;
+  color: #111;
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 700;
+}
+
+.commencement-update-card input {
+  width: 288px;
+  height: 50px;
+  margin-top: 6px;
+  padding: 0 12px;
+  border: 1px solid #d0d0d0;
+  border-radius: 4px;
+  background: #fff;
+  color: #333;
+  font-size: 16px;
+}
+
+.tickets-current {
+  margin: 14px 0 0;
+}
+
+.tickets-availability {
+  margin: 24px 0 0;
+}
+
+.commencement-save {
+  height: 43px;
+  margin-top: 22px;
+  padding: 0 40px;
+  border: 0;
+  border-radius: 4px;
+  background: #dfe5f5;
+  color: #5a667e;
+  font-size: 16px;
+  line-height: 20px;
+}
+
+.commencement-save:disabled {
+  cursor: default;
+}
+
+.commencement-save.is-dirty {
+  background: #843d37;
+  color: #fff;
+}
+
+.commencement-page {
+  min-height: 100vh;
+  overflow: hidden;
+  border-radius: 0 0 20px 20px;
+  background: #fafafa;
+}
+
+.commencement-graduation-date {
+  display: flex;
+  height: 77px;
+  align-items: flex-end;
+}
+
+.commencement-graduation-date .graduation-date-selector {
+  border-right: 0;
+}
+
+.commencement-ticket-card {
+  display: flex;
+  min-height: 111px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 18px 24px;
+  border-top: 2px solid #d1dcf0;
+  background: #fff;
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.16);
+}
+
+.commencement-ticket-card p {
+  margin: 0;
+}
+
+.commencement-ticket-heading {
+  color: #333;
+  font-size: 20px;
+  line-height: 24px;
+  font-weight: 500;
+}
+
+.commencement-ticket-detail {
+  margin-top: 8px !important;
+  color: #555;
+  font-size: 16px;
+  line-height: 20px;
+}
+
+.commencement-action {
+  min-width: 150px;
+  height: 38px;
+  flex: 0 0 auto;
+  border: 1px solid #843d37;
+  border-radius: 4px;
+  background: #843d37;
+  color: #fff;
+  font-size: 16px;
+  line-height: 20px;
+}
+
+@media (max-width: 1100px) {
+
+  .commencement-content {
+    padding-left: 80px;
+  }
+}
+
+@media (max-width: 760px) {
+
+  .commencement-content {
+    padding: 32px 16px;
+  }
+
+  .commencement-allocation-card,
+  .commencement-update-card {
+    width: 100%;
+  }
+
+  .commencement-allocation-card {
+    padding: 20px 16px;
+  }
+
+  .commencement-update-card {
+    padding: 20px 16px;
+  }
+
+  .commencement-update-card input {
+    width: min(288px, 100%);
+  }
+}

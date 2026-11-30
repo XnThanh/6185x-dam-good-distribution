@@ -3,6 +3,7 @@
 Run inside Docker:  docker compose run --rm api pytest
 """
 import asyncio
+from datetime import date
 
 import pytest
 from fastapi.testclient import TestClient
@@ -58,6 +59,52 @@ def test_full_round_trip(client):
     low = client.put(f"/api/v1/ceremonies/{SLUG}/my-request", headers=U,
                      json={"requested": 2, "version": cur["version"]}).json()
     assert low["assigned"] == 2 and low["status"] == "released"
+
+
+def test_guest_ticket_qr_codes_match_assigned_tickets(client, monkeypatch):
+    monkeypatch.setattr(services, "qr_codes_available", lambda today=None: False)
+    request = client.get(f"/api/v1/ceremonies/{SLUG}/my-request", headers=U).json()
+    metadata = client.get(f"/api/v1/ceremonies/{SLUG}/my-tickets", headers=U).json()
+
+    assert len(metadata["tickets"]) == request["assigned"]
+    assert all("qr_code" not in ticket for ticket in metadata["tickets"])
+    assert request["qr_codes_available_on"] == "2027-05-24"
+
+    first = client.get(f"/api/v1/ceremonies/{SLUG}/my-tickets/qr-codes", headers=U)
+    second = client.get(f"/api/v1/ceremonies/{SLUG}/my-tickets/qr-codes", headers=U)
+    assert first.status_code == second.status_code == 409
+
+
+def test_guest_ticket_qr_codes_are_returned_by_the_explicit_endpoint(client, monkeypatch):
+    monkeypatch.setattr(services, "qr_codes_available", lambda today=None: True)
+    request = client.get(f"/api/v1/ceremonies/{SLUG}/my-request", headers=U).json()
+    first = client.get(f"/api/v1/ceremonies/{SLUG}/my-tickets/qr-codes", headers=U)
+    second = client.get(f"/api/v1/ceremonies/{SLUG}/my-tickets/qr-codes", headers=U)
+
+    assert first.status_code == 200
+    tickets = first.json()["tickets"]
+    assert len(tickets) == request["assigned"]
+    assert [ticket["number"] for ticket in tickets] == list(range(1, len(tickets) + 1))
+    assert all(ticket["qr_code"].startswith("data:image/svg+xml;base64,") for ticket in tickets)
+    assert len({ticket["qr_code"] for ticket in tickets}) == len(tickets)
+    assert second.json() == first.json()
+
+    if request["assigned"] > 0:
+        reduced = client.put(
+            f"/api/v1/ceremonies/{SLUG}/my-request", headers=U,
+            json={"requested": request["assigned"] - 1, "version": request["version"]},
+        )
+        assert reduced.status_code == 200
+        remaining = client.get(
+            f"/api/v1/ceremonies/{SLUG}/my-tickets/qr-codes", headers=U,
+        ).json()["tickets"]
+        assert len(remaining) == reduced.json()["assigned"]
+
+
+def test_qr_codes_are_available_only_on_the_release_date():
+    assert services.qr_codes_available(date(2027, 5, 24))
+    assert not services.qr_codes_available(date(2027, 5, 23))
+    assert not services.qr_codes_available(date(2027, 5, 25))
 
 
 def test_concurrent_edits_and_round(client):

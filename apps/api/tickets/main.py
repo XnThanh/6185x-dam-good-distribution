@@ -9,6 +9,7 @@ from psycopg_pool import AsyncConnectionPool
 from pydantic import BaseModel, Field
 
 from tickets import services
+from tickets.qr_codes import to_data_uri
 from tickets.settings import settings
 
 pool: AsyncConnectionPool  # created fresh each time the app starts (see lifespan)
@@ -92,9 +93,44 @@ async def me(user: str = Depends(current_user)) -> dict:
 async def get_my_request(slug: str, user: str = Depends(current_user)) -> dict:
     async with pool.connection() as conn:
         try:
-            return await services.get_my_request(conn, slug, user)
+            request = await services.get_my_request(conn, slug, user)
         except Exception as exc:
             raise _http_error(exc) from exc
+    request["qr_codes_available"] = services.qr_codes_available()
+    request["qr_codes_available_on"] = services.QR_CODES_AVAILABLE_ON.isoformat()
+    return request
+
+
+@app.get("/api/v1/ceremonies/{slug}/my-tickets")
+async def get_my_tickets(slug: str, user: str = Depends(current_user)) -> dict:
+    async with pool.connection() as conn:
+        try:
+            request = await services.get_my_request(conn, slug, user)
+        except Exception as exc:
+            raise _http_error(exc) from exc
+    return {
+        "tickets": [{"number": number} for number in range(1, request["assigned"] + 1)]
+    }
+
+
+@app.get("/api/v1/ceremonies/{slug}/my-tickets/qr-codes")
+async def get_my_ticket_qr_codes(slug: str, user: str = Depends(current_user)) -> dict:
+    if not services.qr_codes_available():
+        raise HTTPException(
+            409,
+            f"Guest ticket QR codes are available only on {services.QR_CODES_AVAILABLE_ON.isoformat()}.",
+        )
+    async with pool.connection() as conn:
+        try:
+            tickets = await services.get_my_tickets(conn, slug, user)
+        except services.NotFound as exc:
+            raise HTTPException(404, str(exc)) from exc
+    return {
+        "tickets": [
+            {"number": number, "qr_code": to_data_uri(ticket["token"])}
+            for number, ticket in enumerate(tickets, start=1)
+        ]
+    }
 
 
 @app.put("/api/v1/ceremonies/{slug}/my-request")

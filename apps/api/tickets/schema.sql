@@ -36,6 +36,16 @@ CREATE TABLE IF NOT EXISTS ticket_requests (
   CHECK (active OR num_assigned = 0)
 );
 
+CREATE TABLE IF NOT EXISTS guest_tickets (
+  id            BIGSERIAL PRIMARY KEY,
+  ceremony_id   SMALLINT NOT NULL,
+  student_id    CHAR(9) NOT NULL,
+  token         TEXT NOT NULL UNIQUE,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  FOREIGN KEY (ceremony_id, student_id)
+    REFERENCES ticket_requests (ceremony_id, student_id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS request_events (
   id             BIGSERIAL PRIMARY KEY,
   ceremony_id    SMALLINT NOT NULL,

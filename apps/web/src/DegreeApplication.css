@@ -1,0 +1,306 @@
+.degree-application h1 {
+  margin: 0;
+  font-size: 27px;
+  font-weight: 400;
+  line-height: 32px;
+}
+
+.term-and-tabs {
+  display: flex;
+  height: 77px;
+  align-items: flex-end;
+}
+
+.graduation-date-selector {
+  position: relative;
+  display: flex;
+  width: 199px;
+  height: 62px;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 15px 0 7px;
+  border-right: 2px solid #eee;
+}
+
+.graduation-date-selector.open {
+  z-index: 2;
+}
+
+.term-options {
+  position: absolute;
+  top: 62px;
+  right: 15px;
+  left: 7px;
+  overflow: hidden;
+  border: 1px solid #ddd;
+  background: #fff;
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.16);
+}
+
+.term-option {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  background: #fff;
+  color: #333;
+  font-size: 16px;
+  line-height: 20px;
+  text-align: left;
+}
+
+.term-option:hover,
+.term-option[aria-selected='true'] {
+  background: #f5e9e8;
+  color: #913f39;
+}
+
+.field-label {
+  font-size: 16px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.term-dropdown {
+  display: flex;
+  height: 22px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #913f39;
+}
+
+.term-dropdown em {
+  font-size: 18px;
+  line-height: 22px;
+}
+
+.term-dropdown img {
+  width: 12px;
+  height: 6px;
+}
+
+.application-steps {
+  display: flex;
+  height: 36px;
+  align-items: flex-end;
+  gap: 32px;
+  padding-left: 11px;
+}
+
+.application-step {
+  display: flex;
+  height: 36px;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 9px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #999;
+  font-size: 18px;
+  line-height: 22px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.application-step:nth-child(1) { width: 155px; }
+.application-step:nth-child(2) { width: 50px; }
+.application-step:nth-child(3) { width: 102px; }
+
+.application-step.active {
+  color: #e69b99;
+}
+
+.step-indicator {
+  display: block;
+  width: 100%;
+  height: 4px;
+  background: transparent;
+}
+
+.application-step.active .step-indicator {
+  background: #b28e8d;
+}
+
+.application-step:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.application-step:disabled,
+.application-step:disabled:hover,
+.application-step:disabled:focus,
+.application-step:disabled:active {
+  pointer-events: none;
+  background: transparent;
+  box-shadow: none;
+}
+
+.graduation-date-prompt {
+  display: flex;
+  height: 109px;
+  align-items: center;
+  justify-content: center;
+  border-top: 2px solid #d1dcf0;
+  background: #fff;
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.16);
+}
+
+.graduation-date-prompt p {
+  margin: 0;
+  font-size: 20px;
+  line-height: 24px;
+}
+
+.guest-ticket-request {
+  display: flex;
+  height: 111px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 7px;
+  padding: 14px 24px;
+  border-top: 2px solid #d1dcf0;
+  background: #fff;
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.16);
+}
+
+.degree-application-submit {
+  padding: 16px 0;
+}
+
+.degree-application-submit button {
+  display: inline-block;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 4px;
+  background: #913f39;
+  color: #fff;
+  text-align: center;
+}
+
+.degree-application-submit button:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.degree-application-submit p {
+  margin: 12px 0 0;
+}
+
+.guest-ticket-copy {
+  color: #333;
+}
+
+.guest-ticket-copy p {
+  margin: 0;
+}
+
+.guest-ticket-question {
+  font-size: 20px;
+  line-height: 24px;
+}
+
+.guest-ticket-help {
+  margin-top: 5px !important;
+  font-size: 16px;
+  line-height: 20px;
+}
+
+.ticket-count-field {
+  position: relative;
+  display: flex;
+  width: 110px;
+  height: 36px;
+  align-items: center;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  background: #fff;
+}
+
+.ticket-count-field input {
+  width: 75px;
+  height: 34px;
+  padding: 0 0 0 10px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: #333;
+  font-size: 18px;
+  line-height: 22px;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.ticket-count-field input::-webkit-outer-spin-button,
+.ticket-count-field input::-webkit-inner-spin-button {
+  margin: 0;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.ticket-count-field > img {
+  position: absolute;
+  right: 8px;
+  width: 8px;
+  height: 14px;
+  pointer-events: none;
+}
+
+.ticket-count-field button {
+  position: absolute;
+  right: 0;
+  width: 24px;
+  height: 18px;
+  border: 0;
+  background: transparent;
+}
+
+.ticket-count-increase {
+  top: 0;
+}
+
+.ticket-count-decrease {
+  bottom: 0;
+}
+
+@media (max-width: 760px) {
+
+  .term-and-tabs {
+    height: auto;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 18px;
+    margin-top: 18px;
+  }
+
+  .application-steps {
+    gap: 18px;
+    padding-left: 0;
+  }
+
+  .graduation-date-selector {
+    width: 100%;
+    border-right: 0;
+    border-bottom: 2px solid #eee;
+    padding: 0 7px 12px;
+  }
+
+  .graduation-date-prompt {
+    margin-top: 18px;
+  }
+
+  .application-step:nth-child(1),
+  .application-step:nth-child(2),
+  .application-step:nth-child(3) {
+    width: auto;
+  }
+
+  .guest-ticket-request {
+    height: auto;
+    min-height: 111px;
+    margin-top: 18px;
+  }
+}

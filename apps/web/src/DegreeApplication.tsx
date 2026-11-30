@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import './DegreeApplication.css'
 
 const steps = ['Degree Application', 'RSVP', 'Contact Info']
 const terms = ['May 2027', 'August 2027', 'December 2027']

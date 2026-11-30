@@ -1,3 +1,5 @@
+import './AtlasHome.css'
+
 const navItems = [
   { label: 'Dashboard', icon: '/assets/home.svg' },
   { label: 'Degree Application', icon: '/assets/diploma.svg' },

@@ -1,3 +1,5 @@
+import './TicketRedistribution.css'
+
 type TicketRedistributionProps = {
   onNavigateToDegree: () => void;
 };

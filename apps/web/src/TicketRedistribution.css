@@ -1,0 +1,35 @@
+.atlas-mark-button {
+  height: 55px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.ticket-redistribution-card {
+  max-width: 897px;
+  margin-top: 0;
+  padding: 24px;
+  border-top: 2px solid #d1dcf0;
+  background: #fff;
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.16);
+}
+
+.ticket-redistribution-card h2 {
+  margin: 0 0 16px;
+  color: #333;
+  font-size: 20px;
+  line-height: 24px;
+  font-weight: 500;
+}
+
+.ticket-redistribution-card p {
+  margin: 0;
+  color: #555;
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.ticket-redistribution-card p + p {
+  margin-top: 14px;
+}

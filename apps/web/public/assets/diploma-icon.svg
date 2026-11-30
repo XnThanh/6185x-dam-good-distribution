@@ -1,5 +1,8 @@
 <svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="48" height="48" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
 <g id="diploma-icon">
-<path id="Vector" d="M4.99848 26.9993V14.9988C4.99848 12.9987 5.99856 11.9986 7.99872 11.9986H44.0016M39.0012 16.9989L44.0016 11.9986L39.0012 6.9984M43.0015 21.9991V33.9996C43.0015 35.9997 42.0014 36.9998 40.0013 36.9998H3.9984M8.9988 42L3.9984 36.9998L8.9988 31.9995M24 18.9989C25.3258 19.0003 26.5967 19.528 27.5335 20.4661C28.4702 21.4043 28.9961 22.676 28.9954 24.0017C28.9947 25.3274 28.4676 26.5986 27.5299 27.5358C26.5922 28.4729 25.3208 28.9994 23.995 28.9994C22.6692 28.9994 21.3978 28.4729 20.4601 27.5358C19.5224 26.5986 18.9953 25.3274 18.9946 24.0017C18.9939 22.676 19.5198 21.4043 20.4565 20.4661C21.3933 19.528 22.6642 19.0003 23.99 18.9989M7.99872 15.9988V19.999M40.0013 28.9994V32.9996" stroke-width="3.3" stroke-linecap="round" stroke="#2E8B57"/>
+<path d="M11 7H27L35 15V29C35 31.2091 33.2091 33 31 33H13C10.7909 33 9 31.2091 9 29V9C9 7.89543 9.89543 7 11 7Z" stroke="#2E8B57" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M27 7V15H35M15 19H25M15 24H22" stroke="#2E8B57" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="31" cy="28" r="4" stroke="#2E8B57" stroke-width="3.3"/>
+<path d="M28.4 31.2L27.4 39L31 37L34.6 39L33.6 31.2" stroke="#2E8B57" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
 </svg>
