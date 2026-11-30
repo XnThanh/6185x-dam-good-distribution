@@ -707,6 +707,15 @@ h1 {
   line-height: 20px;
 }
 
+.commencement-save:disabled {
+  cursor: default;
+}
+
+.commencement-save.is-dirty {
+  background: #843d37;
+  color: #fff;
+}
+
 .commencement-page {
   min-height: 100vh;
   overflow: hidden;

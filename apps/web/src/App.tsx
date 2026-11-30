@@ -40,11 +40,16 @@ export default function App() {
     navigateTo('degree')
   }
 
+  const navigateToCommencement = (atlasStudentId = studentId) => {
+    if (atlasStudentId) setStudentId(atlasStudentId)
+    navigateTo('commencement')
+  }
+
   if (page === 'atlas') {
     return (
       <AtlasHome
         onNavigateToDegree={navigateToDegree}
-        onNavigateToCommencement={() => navigateTo('commencement')}
+        onNavigateToCommencement={navigateToCommencement}
       />
     )
   }
@@ -65,6 +70,7 @@ export default function App() {
   }
   return (
     <Commencement
+      studentId={studentId}
       onNavigateToDashboard={() => navigateTo('atlas')}
       onNavigateToDegree={() => navigateToDegree()}
       onNavigateToTicketRedistribution={() => navigateTo('tickets')}

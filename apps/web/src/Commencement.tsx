@@ -1,6 +1,15 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+
+const requestUrl = '/api/v1/ceremonies/undergrad-2027/my-request'
+
+type TicketRequest = {
+  requested: number
+  assigned: number
+  version: number
+}
 
 type CommencementProps = {
+  studentId: string
   onNavigateToDashboard: () => void
   onNavigateToDegree: () => void
   onNavigateToTicketRedistribution: () => void
@@ -15,9 +24,100 @@ const navItems = [
   { label: 'Profile', icon: '/assets/user.svg' },
 ] as const
 
-export default function Commencement({ onNavigateToDashboard, onNavigateToDegree, onNavigateToTicketRedistribution }: CommencementProps) {
-  const [hasTickets, setHasTickets] = useState(false)
-  const [ticketCount, setTicketCount] = useState(4)
+export default function Commencement({
+  studentId,
+  onNavigateToDashboard,
+  onNavigateToDegree,
+  onNavigateToTicketRedistribution,
+}: CommencementProps) {
+  const [ticketCount, setTicketCount] = useState<number | null>(null)
+  const [currentRequested, setCurrentRequested] = useState<number | null>(null)
+  const [assignedCount, setAssignedCount] = useState(0)
+  const [version, setVersion] = useState<number | null>(null)
+  const [isLoading, setIsLoading] = useState(true)
+  const [isSaving, setIsSaving] = useState(false)
+  const [requestError, setRequestError] = useState('')
+  const [saveMessage, setSaveMessage] = useState('')
+
+  useEffect(() => {
+    let isCurrent = true
+
+    const loadRequest = async () => {
+      setIsLoading(true)
+      setRequestError('')
+
+      if (!studentId) {
+        setRequestError('Open this page from Atlas to load your student ID.')
+        setIsLoading(false)
+        return
+      }
+
+      try {
+        const response = await fetch(requestUrl, {
+          headers: { 'X-Dev-Student-Id': studentId },
+        })
+        if (!response.ok) {
+          throw new Error(`Could not load the current request (${response.status}): ${await response.text()}`)
+        }
+
+        const request = await response.json() as TicketRequest
+        if (isCurrent) {
+          setTicketCount(request.requested)
+          setCurrentRequested(request.requested)
+          setAssignedCount(request.assigned)
+          setVersion(request.version)
+        }
+      } catch (error) {
+        if (isCurrent) {
+          setRequestError(error instanceof Error ? error.message : 'Could not load the current request.')
+        }
+      } finally {
+        if (isCurrent) setIsLoading(false)
+      }
+    }
+
+    void loadRequest()
+    return () => {
+      isCurrent = false
+    }
+  }, [studentId])
+
+  const saveRequest = async () => {
+    if (!studentId || ticketCount === null || version === null) return
+
+    setIsSaving(true)
+    setRequestError('')
+    setSaveMessage('')
+
+    try {
+      const response = await fetch(requestUrl, {
+        method: 'PUT',
+        headers: {
+          'X-Dev-Student-Id': studentId,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ requested: ticketCount, version }),
+      })
+      if (!response.ok) {
+        throw new Error(`Could not save the request (${response.status}): ${await response.text()}`)
+      }
+
+      const request = await response.json() as TicketRequest
+      setTicketCount(request.requested)
+      setCurrentRequested(request.requested)
+      setAssignedCount(request.assigned)
+      setVersion(request.version)
+      setSaveMessage('Your ticket request has been saved.')
+    } catch (error) {
+      setRequestError(error instanceof Error ? error.message : 'Could not save the request.')
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  const hasUnsavedChanges = ticketCount !== null
+    && currentRequested !== null
+    && ticketCount !== currentRequested
 
   return (
     <main className="commencement-page">
@@ -50,9 +150,9 @@ export default function Commencement({ onNavigateToDashboard, onNavigateToDegree
 
         <div className="commencement-allocation-card">
           <h2>Tickets allotted</h2>
-          {hasTickets ? (
+          {assignedCount > 0 ? (
             <>
-              <p className="tickets-status tickets-status-allotted">{ticketCount} guest tickets</p>
+              <p className="tickets-status tickets-status-allotted">{assignedCount} guest tickets</p>
               <p className="tickets-description">Your allotted guest tickets have been confirmed.</p>
             </>
           ) : (
@@ -74,17 +174,31 @@ export default function Commencement({ onNavigateToDashboard, onNavigateToDegree
             id="guest-tickets"
             type="number"
             min="0"
-            value={ticketCount}
-            onChange={(event) => setTicketCount(Math.max(0, Number(event.target.value) || 0))}
+            max="50"
+            value={ticketCount ?? ''}
+            disabled={isLoading || isSaving || ticketCount === null}
+            onChange={(event) => {
+              const nextCount = Number(event.target.value)
+              setTicketCount(Number.isFinite(nextCount) ? Math.min(50, Math.max(0, nextCount)) : 0)
+            }}
           />
-          <p className="tickets-current">Currently requested: {ticketCount} tickets</p>
+          <p className="tickets-current">
+            {isLoading
+              ? 'Loading current request...'
+              : currentRequested === null
+                ? 'Current request unavailable.'
+                : `Currently requested: ${currentRequested} tickets`}
+          </p>
           <p className="tickets-availability">Requests are subject to ticket availability.</p>
+          {requestError && <p role="alert">{requestError}</p>}
+          {saveMessage && <p role="status">{saveMessage}</p>}
           <button
             type="button"
-            className="commencement-save"
-            onClick={() => setHasTickets(ticketCount > 0)}
+            className={`commencement-save ${hasUnsavedChanges ? 'is-dirty' : ''}`}
+            onClick={saveRequest}
+            disabled={isLoading || isSaving || !hasUnsavedChanges || version === null}
           >
-            Save changes
+            {isSaving ? 'Saving...' : 'Save changes'}
           </button>
         </div>
       </section>
