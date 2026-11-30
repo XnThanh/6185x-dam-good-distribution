@@ -103,11 +103,18 @@ docker compose exec api python -m tickets.cli seed --students 1100
 - Changed `requirements.txt`? Rebuild: `docker compose up --build`
 - Look at the database: `docker compose exec postgres psql -U dgd`
 
-## Adding the React frontend
+## Run the React frontend
 
-```docker compose --profile web up                   # http://localhost:5173
+From the repository root, start the stack with the web profile enabled:
 
+```bash
+docker compose --profile web up --build
 ```
+
+This starts the API and its dependencies as well as the Vite frontend. Open
+[http://localhost:5173](http://localhost:5173) in your browser and leave the
+command running while you use the app. Vite forwards `/api` requests to the
+`api` service inside Docker. Press `Ctrl+C` to stop the stack.
 
 ## Layout
 

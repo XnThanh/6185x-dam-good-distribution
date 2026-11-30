@@ -19,7 +19,8 @@ npm run dev
 
 Open [http://localhost:5173](http://localhost:5173).
 
-The Figma dashboard is responsive: the sidebar becomes compact on smaller screens.
+The Degree Application sends requests through Vite's `/api` proxy; locally it targets
+`http://localhost:8000` by default, and Docker Compose targets the `api` service.
 
 ## Build
 

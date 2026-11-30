@@ -15,8 +15,10 @@ const shortcuts = [
   { label: 'Profile', icon: '/assets/user-icon.svg' },
 ] as const
 
+const atlasStudentId = '900000000'
+
 type AtlasHomeProps = {
-  onNavigateToDegree: () => void
+  onNavigateToDegree: (studentId: string) => void
   onNavigateToCommencement: () => void
 }
 
@@ -33,7 +35,7 @@ export default function AtlasHome({ onNavigateToDegree, onNavigateToCommencement
               disabled={['Payments & Reimbursements', 'Travel', 'Profile'].includes(item.label)}
               className={`atlas-nav-item ${item.label === 'Dashboard' ? 'active' : ''}`}
               onClick={() => {
-                if (item.label === 'Degree Application') onNavigateToDegree()
+                if (item.label === 'Degree Application') onNavigateToDegree(atlasStudentId)
                 if (item.label === 'Commencement') onNavigateToCommencement()
               }}
             >
@@ -53,7 +55,7 @@ export default function AtlasHome({ onNavigateToDegree, onNavigateToCommencement
               type="button"
               disabled={['Payments & Reimbursements', 'Travel', 'Profile'].includes(shortcut.label)}
               onClick={() => {
-                if (shortcut.label === 'Degree Application') onNavigateToDegree()
+                if (shortcut.label === 'Degree Application') onNavigateToDegree(atlasStudentId)
                 if (shortcut.label === 'Commencement') onNavigateToCommencement()
               }}
             >

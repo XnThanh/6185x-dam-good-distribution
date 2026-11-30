@@ -427,6 +427,29 @@ h1 {
   box-shadow: 0 3px 6px rgba(0, 0, 0, 0.16);
 }
 
+.degree-application-submit {
+  padding: 16px 0;
+}
+
+.degree-application-submit button {
+  display: inline-block;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 4px;
+  background: #913f39;
+  color: #fff;
+  text-align: center;
+}
+
+.degree-application-submit button:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.degree-application-submit p {
+  margin: 12px 0 0;
+}
+
 .guest-ticket-copy {
   color: #333;
 }

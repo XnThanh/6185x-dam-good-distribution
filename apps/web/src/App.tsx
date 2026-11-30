@@ -12,6 +12,7 @@ export default function App() {
     return 'atlas'
   }
   const [page, setPage] = useState<'atlas' | 'degree' | 'commencement' | 'tickets'>(getPage())
+  const [studentId, setStudentId] = useState('')
 
   useEffect(() => {
     const handlePopState = () => {
@@ -34,10 +35,15 @@ export default function App() {
     setPage(destination)
   }
 
+  const navigateToDegree = (atlasStudentId = studentId) => {
+    if (atlasStudentId) setStudentId(atlasStudentId)
+    navigateTo('degree')
+  }
+
   if (page === 'atlas') {
     return (
       <AtlasHome
-        onNavigateToDegree={() => navigateTo('degree')}
+        onNavigateToDegree={navigateToDegree}
         onNavigateToCommencement={() => navigateTo('commencement')}
       />
     )
@@ -45,6 +51,7 @@ export default function App() {
   if (page === 'degree') {
     return (
       <DegreeApplication
+        studentId={studentId}
         onNavigateToTicketRedistribution={() => navigateTo('tickets')}
       />
     )
@@ -52,14 +59,14 @@ export default function App() {
   if (page === 'tickets') {
     return (
       <TicketRedistribution
-        onNavigateToDegree={() => navigateTo('degree')}
+        onNavigateToDegree={() => navigateToDegree()}
       />
     )
   }
   return (
     <Commencement
       onNavigateToDashboard={() => navigateTo('atlas')}
-      onNavigateToDegree={() => navigateTo('degree')}
+      onNavigateToDegree={() => navigateToDegree()}
       onNavigateToTicketRedistribution={() => navigateTo('tickets')}
     />
   )
