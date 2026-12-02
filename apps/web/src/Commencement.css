@@ -79,6 +79,14 @@
   line-height: 18px;
 }
 
+.tickets-cost-status {
+  margin: 14px 0 0;
+  color: #333;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
 .guest-ticket-heading {
   margin: 20px 0 12px;
   color: #111;

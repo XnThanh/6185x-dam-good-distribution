@@ -3,11 +3,19 @@ import './Commencement.css'
 
 const requestUrl = '/api/v1/ceremonies/undergrad-2027/my-request'
 const ticketsUrl = '/api/v1/ceremonies/undergrad-2027/my-tickets/qr-codes'
+const userUrl = '/api/v1/me'
+const baselineTickets = 4
+const ticketPrice = 15
 
 type TicketRequest = {
   requested: number
   assigned: number
   version: number
+  status: 'released' | 'confirmed' | 'partial' | 'pending'
+}
+
+type AtlasUser = {
+  arm_eligible: boolean
 }
 
 type CurrentTicketRequest = TicketRequest & {
@@ -67,6 +75,9 @@ export default function Commencement({
   const [ticketCount, setTicketCount] = useState<number | null>(null)
   const [currentRequested, setCurrentRequested] = useState<number | null>(null)
   const [assignedCount, setAssignedCount] = useState(0)
+  const [requestStatus, setRequestStatus] = useState<TicketRequest['status'] | null>(null)
+  const [armEligible, setArmEligible] = useState<boolean | null>(null)
+  const [isRequestLoaded, setIsRequestLoaded] = useState(false)
   const [guestTickets, setGuestTickets] = useState<GuestTicket[]>([])
   const [isLoadingTickets, setIsLoadingTickets] = useState(true)
   const [qrCodesAvailable, setQrCodesAvailable] = useState(false)
@@ -88,7 +99,10 @@ export default function Commencement({
       setTicketCount(null)
       setCurrentRequested(null)
       setVersion(null)
+      setRequestStatus(null)
       setQrCodesAvailable(false)
+      setArmEligible(null)
+      setIsRequestLoaded(false)
       setRequestError('')
 
       if (!studentId) {
@@ -99,21 +113,31 @@ export default function Commencement({
       }
 
       try {
-        const response = await fetch(requestUrl, {
-          headers: { 'X-Dev-Student-Id': studentId },
-        })
-        if (!response.ok) {
-          throw new Error(`Could not load the current request (${response.status}): ${await response.text()}`)
+        const headers = { 'X-Dev-Student-Id': studentId }
+        const [requestResponse, userResponse] = await Promise.all([
+          fetch(requestUrl, { headers }),
+          fetch(userUrl, { headers }),
+        ])
+        if (!requestResponse.ok) {
+          throw new Error(`Could not load the current request (${requestResponse.status}): ${await requestResponse.text()}`)
         }
-
-        const request = await response.json() as CurrentTicketRequest
+        if (!userResponse.ok) {
+          throw new Error(`Could not load your Atlas profile (${userResponse.status}): ${await userResponse.text()}`)
+        }
+        const [request, user] = await Promise.all([
+          requestResponse.json() as Promise<CurrentTicketRequest>,
+          userResponse.json() as Promise<AtlasUser>,
+        ])
         if (isCurrent) {
           setTicketCount(request.requested)
           setCurrentRequested(request.requested)
           setAssignedCount(request.assigned)
           setVersion(request.version)
+          setRequestStatus(request.status)
           setQrCodesAvailable(request.qr_codes_available)
           setQrCodesAvailableOn(request.qr_codes_available_on)
+          setArmEligible(user.arm_eligible)
+          setIsRequestLoaded(true)
         }
 
         if (request.qr_codes_available && request.assigned > 0) {
@@ -163,6 +187,7 @@ export default function Commencement({
       setCurrentRequested(request.requested)
       setAssignedCount(request.assigned)
       setVersion(request.version)
+      setRequestStatus(request.status)
       setSaveMessage('Your ticket request has been saved.')
       if (qrCodesAvailable && request.assigned > 0) {
         setIsLoadingTickets(true)
@@ -188,6 +213,8 @@ export default function Commencement({
   const hasUnsavedChanges = ticketCount !== null
     && currentRequested !== null
     && ticketCount !== currentRequested
+  const extraTickets = Math.max(0, assignedCount - baselineTickets)
+  const donatedTickets = Math.max(0, baselineTickets - assignedCount)
 
   return (
     <main className="commencement-page">
@@ -251,6 +278,18 @@ export default function Commencement({
               <p className="tickets-status">Not yet allotted</p>
               <p className="tickets-description">Your allotted guest tickets will appear here once confirmed.</p>
             </>
+          )}
+          {isRequestLoaded && assignedCount > baselineTickets && (
+            <p className="tickets-cost-status" role="status">
+              {armEligible
+                ? `ARM Coalition member: no payment is due for your ${extraTickets} additional guest ticket${extraTickets === 1 ? '' : 's'}.`
+                : `You received ${extraTickets} additional guest ticket${extraTickets === 1 ? '' : 's'}. Amount due: $${extraTickets * ticketPrice} ($${ticketPrice} per ticket).`}
+            </p>
+          )}
+          {isRequestLoaded && requestStatus === 'released' && assignedCount < baselineTickets && (
+            <p className="tickets-cost-status" role="status">
+              {`You donated ${donatedTickets} of your ${baselineTickets} included guest tickets. You will receive $${donatedTickets * ticketPrice} ($${ticketPrice} per donated ticket).`}
+            </p>
           )}
         </div>
 
