@@ -9,10 +9,12 @@ from datetime import date, datetime, timezone
 from email.message import EmailMessage
 from zoneinfo import ZoneInfo
 
+import httpx
 import psycopg
 from psycopg.rows import dict_row
 
 from tickets.domain.allocation import ALGORITHM_VERSION, Claim, redistribute
+from tickets.qr_codes import to_data_uri
 from tickets.settings import settings
 
 EDITABLE_PHASES = ("collecting", "redistributing")
@@ -21,7 +23,7 @@ QR_CODES_AVAILABLE_ON = date(2027, 5, 24)
 
 def qr_codes_available(today: date | None = None) -> bool:
     current_date = today or datetime.now(ZoneInfo(settings.timezone)).date()
-    return current_date == QR_CODES_AVAILABLE_ON
+    return current_date >= QR_CODES_AVAILABLE_ON
 
 
 class NotFound(Exception):
@@ -324,21 +326,80 @@ async def redistributing_ceremonies(conn) -> list[str]:
     return [r["slug"] for r in await cur.fetchall()]
 
 
+# --------------------------------------------------------------------------- QR code release notifications
+
+async def _get_atlas_student(client: httpx.AsyncClient, student_id: str) -> dict:
+    response = await client.get(f"/atlas/{student_id}")
+    response.raise_for_status()
+    return response.json()
+
+
+async def queue_qr_release_notifications(conn, today: date | None = None) -> int:
+    if not qr_codes_available(today):
+        return 0
+
+    async with conn.transaction():
+        cur = await conn.execute(
+            """SELECT c.slug, c.name, r.student_id::text AS student_id, r.num_assigned
+               FROM ceremonies c
+               JOIN ticket_requests r ON r.ceremony_id = c.id
+               WHERE r.active AND r.num_assigned > 0
+                 AND NOT EXISTS (
+                   SELECT 1 FROM outbox o
+                   WHERE o.idempotency_key =
+                     'qr-release:' || c.slug || ':' || rtrim(r.student_id::text)
+                 )
+               ORDER BY c.slug, r.student_id"""
+        )
+        students = await cur.fetchall()
+
+    queued = 0
+    async with httpx.AsyncClient(base_url=settings.atlas_url, timeout=10) as atlas:
+        for student in students:
+            student_id = student["student_id"].strip()
+            profile = await _get_atlas_student(atlas, student_id)
+            idempotency_key = f"qr-release:{student['slug']}:{student_id}"
+            async with conn.transaction():
+                cur = await conn.execute(
+                    """INSERT INTO outbox (topic, idempotency_key, payload)
+                       VALUES ('email.qr_codes_released', %s, %s)
+                       ON CONFLICT (idempotency_key) DO NOTHING""",
+                    (idempotency_key, json.dumps({
+                        "to": f"{profile['student_kerb']}@mit.edu",
+                        "name": profile["display_name"],
+                        "ceremony": student["name"],
+                        "count": student["num_assigned"],
+                    })),
+                )
+                queued += cur.rowcount
+    return queued
+
+
 # --------------------------------------------------------------------------- email outbox (§11)
 
-def _send_email(payload: dict) -> None:
+def _send_email(topic: str, payload: dict) -> None:
     msg = EmailMessage()
     msg["From"] = settings.mail_from
     msg["To"] = payload["to"]
-    msg["Subject"] = f"{payload['ceremony']}: you now have {payload['new']} guest tickets"
-    still_waiting = payload["requested"] - payload["new"]
-    msg.set_content(
-        f"Hi {payload['name']},\n\n"
-        f"Your guest ticket allocation went from {payload['old']} to {payload['new']}.\n"
-        + (f"You're still in line for {still_waiting} more.\n" if still_waiting > 0
-           else "Your request is now fully met.\n")
-        + "\nManage your request on the Atlas Commencement page."
-    )
+    if topic == "email.qr_codes_released":
+        msg["Subject"] = f"{payload['ceremony']}: your guest ticket QR codes are available"
+        msg.set_content(
+            f"Hi {payload['name']},\n\n"
+            f"Your {payload['count']} guest ticket QR code(s) have been released in the "
+            "Commencement app. Sign in to Atlas and open Commencement to view them."
+        )
+    else:
+        added = payload["new"] - payload["old"]
+        msg["Subject"] = f"{payload['ceremony']}: guest tickets added to your account"
+        still_waiting = payload["requested"] - payload["new"]
+        msg.set_content(
+            f"Hi {payload['name']},\n\n"
+            f"{added} guest ticket(s) have been added to your account. "
+            f"You now have {payload['new']} guest tickets.\n"
+            + (f"You're still in line for {still_waiting} more.\n" if still_waiting > 0
+               else "Your request is now fully met.\n")
+            + "\nView your tickets in the Atlas Commencement app."
+        )
     with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=10) as smtp:
         smtp.send_message(msg)
 
@@ -347,14 +408,14 @@ async def deliver_outbox(conn, batch: int = 50) -> int:
     sent = 0
     async with conn.transaction():
         cur = await conn.execute(
-            """SELECT id, payload FROM outbox
+            """SELECT id, topic, payload FROM outbox
                WHERE sent_at IS NULL AND attempts < 5
                ORDER BY id LIMIT %s FOR UPDATE SKIP LOCKED""",
             (batch,),
         )
         for row in await cur.fetchall():
             try:
-                await asyncio.to_thread(_send_email, row["payload"])
+                await asyncio.to_thread(_send_email, row["topic"], row["payload"])
                 await conn.execute("UPDATE outbox SET sent_at = now() WHERE id = %s", (row["id"],))
                 sent += 1
             except Exception as exc:  # retried next minute, up to 5 attempts

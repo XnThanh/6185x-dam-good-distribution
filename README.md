@@ -68,7 +68,8 @@ use any seeded 9-digit student ID, e.g. `900000001`. (Dev-only login; real auth 
 2. `PUT` the same path with `{"requested": 7, "version": <that version>}` — status becomes `pending`
 3. `POST /admin/v1/ceremonies/undergrad-2027/runs` with `{}` — then GET again
 4. `GET /api/v1/ceremonies/undergrad-2027/my-tickets` — returns ticket numbers without QR images
-5. `GET /api/v1/ceremonies/undergrad-2027/my-tickets/qr-codes` — returns QR images only on Monday, May 24, 2027 (America/New_York)
+5. `GET /api/v1/ceremonies/undergrad-2027/my-tickets/qr-codes` — returns QR images starting Monday, May 24, 2027 (America/New_York). The Commencement app displays them there.
+6. On the QR release date, the worker queues an email for each student with assigned tickets, notifying them that their codes are available in the Commencement app. The email is sent to the student's `kerb@mit.edu` address.
 
 The Mock Atlas also exposes the report's ticket request calls (http://localhost:8001/docs).
 Like the real degree application would, they don't store anything in Atlas: they forward

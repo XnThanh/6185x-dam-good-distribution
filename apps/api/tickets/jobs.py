@@ -31,6 +31,9 @@ async def nightly_round(timestamp: int) -> None:
 @app.task(name="deliver_outbox", queueing_lock="deliver_outbox")
 async def deliver_outbox(timestamp: int) -> None:
     async with await services.connect() as conn:
+        queued = await services.queue_qr_release_notifications(conn)
         sent = await services.deliver_outbox(conn)
+    if queued:
+        print(f"queued {queued} QR-code release emails")
     if sent:
         print(f"sent {sent} emails")

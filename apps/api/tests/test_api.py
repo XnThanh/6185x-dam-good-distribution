@@ -101,10 +101,106 @@ def test_guest_ticket_qr_codes_are_returned_by_the_explicit_endpoint(client, mon
         assert len(remaining) == reduced.json()["assigned"]
 
 
-def test_qr_codes_are_available_only_on_the_release_date():
+def test_qr_codes_are_available_from_the_release_date_onward():
     assert services.qr_codes_available(date(2027, 5, 24))
     assert not services.qr_codes_available(date(2027, 5, 23))
-    assert not services.qr_codes_available(date(2027, 5, 25))
+    assert services.qr_codes_available(date(2027, 5, 25))
+
+
+def test_qr_release_queues_one_notification_per_student(client, monkeypatch):
+    profile_lookups = []
+
+    async def get_student(_client, student_id):
+        profile_lookups.append(student_id)
+        index = int(student_id) - 900000000
+        return {"student_kerb": f"s{index:04d}", "display_name": f"Student {index:04d}"}
+
+    monkeypatch.setattr(services, "_get_atlas_student", get_student)
+
+    async def queue_twice_and_read():
+        async with await services.connect() as conn:
+            first = await services.queue_qr_release_notifications(conn, date(2027, 5, 24))
+            second = await services.queue_qr_release_notifications(conn, date(2027, 5, 24))
+            cur = await conn.execute(
+                """SELECT count(*) AS count, min(payload->>'to') AS recipient
+                   FROM outbox
+                   WHERE topic = 'email.qr_codes_released'
+                     AND idempotency_key = %s""",
+                (f"qr-release:{SLUG}:900000004",),
+            )
+            notification = await cur.fetchone()
+            return first, second, notification
+
+    first, second, notification = asyncio.run(queue_twice_and_read())
+    assert first > 0
+    assert second == 0
+    assert notification == {"count": 1, "recipient": "s0004@mit.edu"}
+    assert len(profile_lookups) == first
+
+
+def test_qr_release_notification_email_content(monkeypatch):
+    sent = []
+
+    class FakeSMTP:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+        def send_message(self, message):
+            sent.append(message)
+
+    monkeypatch.setattr(services.smtplib, "SMTP", FakeSMTP)
+    services._send_email(
+        "email.qr_codes_released",
+        {
+            "to": "s0001@mit.edu",
+            "name": "Student 0001",
+            "ceremony": "Undergraduate Commencement",
+            "count": 4,
+        },
+    )
+
+    assert sent[0]["To"] == "s0001@mit.edu"
+    assert "QR codes are available" in sent[0]["Subject"]
+    assert "released in the Commencement app" in sent[0].get_content()
+
+
+def test_additional_ticket_email_says_tickets_were_added(monkeypatch):
+    sent = []
+
+    class FakeSMTP:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+        def send_message(self, message):
+            sent.append(message)
+
+    monkeypatch.setattr(services.smtplib, "SMTP", FakeSMTP)
+    services._send_email(
+        "email.allocation_changed",
+        {
+            "to": "s0001@mit.edu",
+            "name": "Student 0001",
+            "ceremony": "Undergraduate Commencement",
+            "old": 4,
+            "new": 6,
+            "requested": 8,
+        },
+    )
+
+    assert "tickets added to your account" in sent[0]["Subject"]
+    assert "2 guest ticket(s) have been added to your account" in sent[0].get_content()
 
 
 def test_concurrent_edits_and_round(client):

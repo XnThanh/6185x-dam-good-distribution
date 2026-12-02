@@ -140,8 +140,6 @@ async def put_my_request(slug: str, body: UpdateRequest, user: str = Depends(cur
             return await services.update_request(conn, slug, user, body.requested, body.version)
         except Exception as exc:
             raise _http_error(exc) from exc
-
-
 @app.put("/internal/v1/ceremonies/{slug}/requests/{student_id}", dependencies=[Depends(internal_caller)])
 async def internal_submit_request(slug: str, student_id: str, body: DegreeAppSubmission) -> dict:
     """Called by Atlas when a student submits (or resubmits) the degree application."""
