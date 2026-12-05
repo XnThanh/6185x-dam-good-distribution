@@ -13,7 +13,7 @@ import uvicorn
 from fastapi.testclient import TestClient
 
 from tickets import cli, mock_atlas, services
-from globals import BASELINE_TICKETS
+from globals import BASELINE_TICKETS, TIM_BEAVER, TIM_BEAVER_REQUESTED
 from tickets.main import app as api_app
 from tickets.settings import settings
 
@@ -103,6 +103,15 @@ def test_errors_pass_through(atlas):
 def test_kerberos_is_not_an_identifier(atlas):
     assert atlas.get("/atlas/s0001").status_code == 404
     assert atlas.get("/atlas/900000001").json()["student_kerb"] == "s0001"
+
+
+def test_tim_beaver_is_the_demo_student(atlas):
+    # The mock UI logs in as 900000000: Atlas knows him by name, and seed fixes his request.
+    assert atlas.get("/atlas/900000000").json() == TIM_BEAVER
+    assert atlas.get("/atlas/timbeaver").status_code == 404           # kerb is not an identifier
+    mine = atlas.get("/atlas/request-ticket", params={"student_id": "900000000", "ceremony": SLUG}).json()
+    assert mine["requested"] == TIM_BEAVER_REQUESTED
+    assert mine["assigned"] == min(TIM_BEAVER_REQUESTED, BASELINE_TICKETS)
 
 
 def test_internal_routes_need_the_service_token(api_url):

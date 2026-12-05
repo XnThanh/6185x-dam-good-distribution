@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS ceremonies (
   name                  TEXT NOT NULL,
   baseline_per_student  SMALLINT NOT NULL DEFAULT 4,   -- cli seed sets this from globals.BASELINE_TICKETS
   max_request           SMALLINT NOT NULL DEFAULT 10,
-  extra_capacity        INT NOT NULL DEFAULT 0,
+  capacity              INT NOT NULL,                  -- true seat capacity; cli seed sets this from globals.TRUE_CAPACITY
   freeze_at             TIMESTAMPTZ NOT NULL,
   status                TEXT NOT NULL DEFAULT 'draft'
     CHECK (status IN ('draft','collecting','redistributing','frozen','issued','closed'))

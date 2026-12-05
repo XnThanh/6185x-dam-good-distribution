@@ -13,7 +13,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from tickets import jobs, services
-from globals import BASELINE_TICKETS, DEFAULT_STUDENT_COUNT, RANDOM_SEED
+from globals import (BASELINE_TICKETS, DEFAULT_STUDENT_COUNT, RANDOM_SEED, TIM_BEAVER,
+                     TIM_BEAVER_REQUESTED, TRUE_CAPACITY)
 from tickets.mock_atlas import resolve_student
 
 
@@ -29,8 +30,12 @@ async def migrate() -> None:
     print("schema ready")
 
 
-async def seed(slug: str, n: int, worst_case: bool) -> None:
-    """Reset one ceremony and fill it with n fake students (reproducible: fixed random seed)."""
+async def seed(slug: str, n: int, worst_case: bool, capacity: int = TRUE_CAPACITY) -> None:
+    """Reset one ceremony and fill it with n fake students (reproducible: fixed random seed).
+
+    Each student starts with the pre-allocation min(requested, baseline). `capacity` is the
+    venue's true seat capacity (globals.TRUE_CAPACITY); tests pass a smaller one.
+    """
     rng = random.Random(RANDOM_SEED)
     b = BASELINE_TICKETS
     donor_choices = list(range(1, b)) or [0]           # fewer than the baseline
@@ -48,12 +53,14 @@ async def seed(slug: str, n: int, worst_case: bool) -> None:
     async with await services.connect() as conn:
         async with conn.transaction():
             cur = await conn.execute(
-                """INSERT INTO ceremonies (slug, name, freeze_at, status, baseline_per_student)
-                   VALUES (%s, %s, %s, 'redistributing', %s)
+                """INSERT INTO ceremonies (slug, name, freeze_at, status, baseline_per_student, capacity)
+                   VALUES (%s, %s, %s, 'redistributing', %s, %s)
                    ON CONFLICT (slug) DO UPDATE SET status = 'redistributing', freeze_at = EXCLUDED.freeze_at,
-                                                    baseline_per_student = EXCLUDED.baseline_per_student
+                                                    baseline_per_student = EXCLUDED.baseline_per_student,
+                                                    capacity = EXCLUDED.capacity
                    RETURNING id""",
-                (slug, "Undergraduate Commencement", datetime.now(timezone.utc) + timedelta(days=60), b),
+                (slug, "Undergraduate Commencement", datetime.now(timezone.utc) + timedelta(days=60), b,
+                 capacity),
             )
             cid = (await cur.fetchone())["id"]
             await conn.execute("DELETE FROM outbox")
@@ -75,14 +82,20 @@ async def seed(slug: str, n: int, worst_case: bool) -> None:
                 )
                 rows = []
                 for s in students:
-                    w = wanted()
+                    w = wanted()   # drawn for everyone, so other students' requests don't shift
+                    if s["student_id"] == TIM_BEAVER["student_id"]:
+                        w = TIM_BEAVER_REQUESTED     # the demo student starts the same every time
                     rows.append((cid, s["student_id"], w, min(w, b)))
                 await cur.executemany(
                     """INSERT INTO ticket_requests (ceremony_id, student_id, num_requested, num_assigned)
                        VALUES (%s, %s, %s, %s)""",
                     rows,
                 )
+    preallocated = sum(r[3] for r in rows)
     print(f"seeded {n} students into {slug} (student IDs 900000000 .. 9{n - 1:08d})")
+    print(f"pre-allocation: {preallocated} of {capacity} seats; "
+          + (f"over capacity by {preallocated - capacity}" if preallocated > capacity
+             else f"{capacity - preallocated} left for the first round"))
 
 
 async def run(slug: str, dry_run: bool) -> None:

@@ -40,6 +40,15 @@ docker compose exec api python -m tickets.cli run-allocation undergrad-2027 --dr
 docker compose exec api python -m tickets.cli run-allocation undergrad-2027  # this actually changes the database, and kickstarts the emails, check mailpit for emails
 ```
 
+### Seat capacity
+
+The venue has `TRUE_CAPACITY` guest seats (11,000, set in `apps/api/globals.py`), which is
+fewer than graduates x 4. After `seed`, the CLI prints how the pre-allocation (`min(requested, 4)`
+per student) compares to it. Every student is guaranteed `min(requested, 4)`: raising a request
+back up to 4 is granted at once even when that puts the ceremony over capacity. `summary`
+then shows `over_capacity > 0`; tickets released later pay that off first, and rounds only hand
+out extra tickets once `pool > 0`. After changing `TRUE_CAPACITY`, reseed.
+
 Or ask the **worker** to do the round (the same path the nightly job uses):
 
 ```bash
@@ -63,6 +72,10 @@ Databse: dgd
 
 In http://localhost:8000/docs, every student endpoint takes an `X-Dev-Student-Id` header:
 use any seeded 9-digit student ID, e.g. `900000001`. (Dev-only login; real auth comes from Atlas.)
+
+The React app logs in as **Tim Beaver**, student `900000000` (kerb `timbeaver`). His profile lives in
+`TIM_BEAVER` in `apps/api/globals.py`; mock Atlas returns it, and `seed` always gives him
+`TIM_BEAVER_REQUESTED` tickets (4) so the demo starts the same way every time.
 
 1. `GET /api/v1/ceremonies/undergrad-2027/my-request` — note the `version`; the response also indicates whether QR codes are available
 2. `PUT` the same path with `{"requested": 7, "version": <that version>}` — status becomes `pending`

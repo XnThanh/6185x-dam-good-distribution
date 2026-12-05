@@ -121,7 +121,7 @@ def _status(r: dict) -> str:
 async def summary(conn, slug: str) -> dict:
     cur = await conn.execute(
         """
-        SELECT c.id, c.status, c.baseline_per_student * count(r.*) + c.extra_capacity AS capacity,
+        SELECT c.id, c.status, c.capacity,
                coalesce(sum(r.num_assigned), 0) AS assigned,
                count(*) FILTER (WHERE r.active AND r.num_requested > r.num_assigned) AS unmet_students,
                coalesce(sum(r.num_requested - r.num_assigned) FILTER (WHERE r.active), 0) AS unmet_tickets
@@ -133,7 +133,10 @@ async def summary(conn, slug: str) -> dict:
     row = await cur.fetchone()
     if row is None:
         raise NotFound(slug)
-    row["pool"] = row["capacity"] - row["assigned"]
+    # Tickets free for the next round, and tickets held beyond capacity because of the
+    # baseline guarantee (released tickets pay these off before any are handed out again).
+    row["pool"] = max(0, row["capacity"] - row["assigned"])
+    row["over_capacity"] = max(0, row["assigned"] - row["capacity"])
     return row
 
 
@@ -144,7 +147,8 @@ async def update_request(conn, slug: str, student_id: str, requested: int,
     async with conn.transaction():
         await conn.execute("SET LOCAL lock_timeout = '5s'")
         cur = await conn.execute(
-            "SELECT id, status, max_request FROM ceremonies WHERE slug = %s FOR SHARE", (slug,)
+            "SELECT id, status, max_request, baseline_per_student FROM ceremonies WHERE slug = %s FOR SHARE",
+            (slug,),
         )
         c = await cur.fetchone()
         if c is None:
@@ -164,14 +168,17 @@ async def update_request(conn, slug: str, student_id: str, requested: int,
             )
             UPDATE ticket_requests r
                SET num_requested = %(n)s,
-                   num_assigned  = LEAST(r.num_assigned, %(n)s),   -- releases apply immediately
+                   -- releases apply immediately, and so does the baseline guarantee
+                   -- (domain.allocation.guaranteed), even if it puts the ceremony over capacity
+                   num_assigned  = GREATEST(LEAST(r.num_assigned, %(n)s), LEAST(%(n)s, %(b)s)),
                    version       = r.version + 1,
                    updated_at    = now()
               FROM old
              WHERE r.ceremony_id = %(c)s AND r.student_id = old.student_id AND r.version = %(v)s
             RETURNING r.student_id, old.num_requested AS old_requested
             """,
-            {"c": c["id"], "s": student_id, "n": requested, "v": expected_version},
+            {"c": c["id"], "s": student_id, "n": requested, "v": expected_version,
+             "b": c["baseline_per_student"]},
         )
         row = await cur.fetchone()
         if row is None:
@@ -232,8 +239,10 @@ async def submit_from_degree_app(conn, slug: str, student: dict, requested: int)
             await conn.execute(
                 """UPDATE ticket_requests
                       SET num_requested = %(n)s,
-                          -- releases apply immediately; a re-activated (withdrawn) request starts at baseline
-                          num_assigned  = CASE WHEN active THEN LEAST(num_assigned, %(n)s)
+                          -- releases and the baseline guarantee apply immediately
+                          -- (domain.allocation.guaranteed); a withdrawn request starts at min(n, b)
+                          num_assigned  = CASE WHEN active
+                                               THEN GREATEST(LEAST(num_assigned, %(n)s), LEAST(%(n)s, %(b)s))
                                                ELSE LEAST(%(n)s, %(b)s) END,
                           active        = TRUE,
                           version       = version + 1,
@@ -267,11 +276,11 @@ async def run_allocation(conn, slug: str, kind: str = "manual", dry_run: bool = 
             (c["id"],),
         )
         rows = await cur.fetchall()
-        capacity = c["baseline_per_student"] * len(rows) + c["extra_capacity"]
+        capacity = c["capacity"]
         claims = [Claim(r["student_id"], r["num_requested"] if r["active"] else 0, r["num_assigned"])
                   for r in rows]
         seed = secrets.token_bytes(32)
-        result = redistribute(claims, capacity, seed)
+        result = redistribute(claims, capacity, seed, c["baseline_per_student"])
 
         by_id = {r["student_id"]: r for r in rows}
         changed = [(sid, by_id[sid]["num_assigned"], new)
@@ -279,6 +288,7 @@ async def run_allocation(conn, slug: str, kind: str = "manual", dry_run: bool = 
         out = {
             "ceremony": slug, "kind": kind, "dry_run": dry_run, "capacity": capacity,
             "pool_before": result.pool_before, "pool_after": result.pool_after,
+            "over_capacity": result.over_capacity,
             "students_changed": len(changed), "lottery_winners": len(result.lottery_winners),
         }
         if dry_run:

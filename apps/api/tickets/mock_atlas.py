@@ -1,6 +1,7 @@
 """Stand-in for Atlas (the report's MockAPI, §4.4.2).
 
 Fake students have student IDs 900000000, 900000001, ... and kerbs s0000, s0001, ...
+except 900000000, which is Tim Beaver (globals.TIM_BEAVER), the student the mock UI logs in as.
 Students are identified by student ID (the primary key in the report's schema).
 
 Atlas owns student data; our service owns ticket requests. So the request-ticket calls
@@ -15,7 +16,7 @@ import httpx
 from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
-from globals import ARM_ELIGIBLE_RATE, BASELINE_TICKETS, RANDOM_SEED, DEFAULT_CEREMONY
+from globals import ARM_ELIGIBLE_RATE, BASELINE_TICKETS, RANDOM_SEED, DEFAULT_CEREMONY, TIM_BEAVER
 from tickets.settings import settings
 
 app = FastAPI(title="Mock Atlas")
@@ -31,6 +32,8 @@ def resolve_student(student_id: str) -> dict:
         raise HTTPException(404, "unknown student")
 
     i = int(student_id[1:])
+    if f"9{i:08d}" == TIM_BEAVER["student_id"]:
+        return dict(TIM_BEAVER)
     return {
         "student_id": f"9{i:08d}",
         "student_kerb": f"s{i:04d}",

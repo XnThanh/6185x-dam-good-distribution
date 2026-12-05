@@ -8,6 +8,7 @@ from datetime import date
 import pytest
 from fastapi.testclient import TestClient
 
+from globals import BASELINE_TICKETS
 from tickets import cli, services
 from tickets.main import app
 
@@ -18,15 +19,16 @@ U = {"X-Dev-Student-Id": "900000003"}
 @pytest.fixture(scope="module")
 def client():
     asyncio.run(cli.migrate())
-    asyncio.run(cli.seed(SLUG, 50, worst_case=True))
+    # Scarce on purpose: 50 students but only 4 seats each, so rounds need the lottery.
+    asyncio.run(cli.seed(SLUG, 50, worst_case=True, capacity=50 * BASELINE_TICKETS))
     with TestClient(app) as c:
         yield c
-    asyncio.run(_close_test_ceremony())   # so nightly rounds ignore it afterwards
+    asyncio.run(_close_test_ceremony(SLUG))   # so nightly rounds ignore it afterwards
 
 
-async def _close_test_ceremony():
+async def _close_test_ceremony(slug):
     async with await services.connect() as conn:
-        await conn.execute("UPDATE ceremonies SET status = 'closed' WHERE slug = %s", (SLUG,))
+        await conn.execute("UPDATE ceremonies SET status = 'closed' WHERE slug = %s", (slug,))
         await conn.commit()
 
 
@@ -220,4 +222,85 @@ def test_concurrent_edits_and_round(client):
             return await services.summary(conn, SLUG)
 
     s = asyncio.run(scenario())
-    assert s["assigned"] <= s["capacity"]
+    asyncio.run(_check_allocation_rules(SLUG))
+
+
+async def _check_allocation_rules(slug):
+    """After a final round: guarantee and request bounds hold, every round respected capacity,
+    and no seats are left free while requests are unmet."""
+    async with await services.connect() as conn:
+        await services.run_allocation(conn, slug)
+        cur = await conn.execute(
+            """SELECT r.num_requested, r.num_assigned, c.baseline_per_student AS b
+               FROM ticket_requests r JOIN ceremonies c ON c.id = r.ceremony_id
+               WHERE c.slug = %s AND r.active""", (slug,))
+        for row in await cur.fetchall():
+            assert min(row["num_requested"], row["b"]) <= row["num_assigned"] <= row["num_requested"]
+        cur = await conn.execute(
+            """SELECT a.pool_before, a.pool_after FROM allocation_runs a
+               JOIN ceremonies c ON c.id = a.ceremony_id WHERE c.slug = %s""", (slug,))
+        for run in await cur.fetchall():
+            assert run["pool_after"] >= min(0, run["pool_before"])        # never made an overage worse
+            if run["pool_before"] <= 0:
+                assert run["pool_after"] == run["pool_before"]            # nothing handed out while over
+        s = await services.summary(conn, slug)
+    assert s["pool"] == 0 or s["unmet_tickets"] == 0
+    assert s["pool"] == max(0, s["capacity"] - s["assigned"])
+    assert s["over_capacity"] == max(0, s["assigned"] - s["capacity"])
+
+
+def test_baseline_top_up_goes_over_capacity_and_releases_pay_it_off(client):
+    """Student X: raised back to the baseline while no seats are free (report change, 2026-12)."""
+    slug = "test-overage"
+    asyncio.run(cli.seed(slug, 30, worst_case=True))
+    try:
+        async def fill_venue():          # make capacity exactly what's held: no free seats
+            async with await services.connect() as conn:
+                await conn.execute(
+                    """UPDATE ceremonies c SET capacity = (SELECT sum(num_assigned) FROM ticket_requests r
+                                                          WHERE r.ceremony_id = c.id)
+                       WHERE slug = %s""", (slug,))
+                await conn.commit()
+                cur = await conn.execute(
+                    """SELECT r.student_id::text AS sid, r.num_requested, r.num_assigned
+                       FROM ticket_requests r JOIN ceremonies c ON c.id = r.ceremony_id
+                       WHERE c.slug = %s ORDER BY r.student_id""", (slug,))
+                return await cur.fetchall()
+        rows = asyncio.run(fill_venue())
+        donor = next(r for r in rows if r["num_requested"] < BASELINE_TICKETS)
+        waiting = [r for r in rows if r["num_requested"] > BASELINE_TICKETS]
+
+        def put(sid, n):
+            h = {"X-Dev-Student-Id": sid}
+            v = client.get(f"/api/v1/ceremonies/{slug}/my-request", headers=h).json()["version"]
+            r = client.put(f"/api/v1/ceremonies/{slug}/my-request", headers=h, json={"requested": n, "version": v})
+            assert r.status_code == 200
+            return r.json()
+
+        def summary():
+            return client.get(f"/admin/v1/ceremonies/{slug}/summary").json()
+
+        def round_():
+            return client.post(f"/admin/v1/ceremonies/{slug}/runs", json={}).json()
+
+        # The donor raises back to 4: topped up at once, the venue is now over capacity.
+        me = put(donor["sid"], BASELINE_TICKETS)
+        assert me["assigned"] == BASELINE_TICKETS and me["status"] == "confirmed"
+        over = BASELINE_TICKETS - donor["num_assigned"]
+        assert summary()["over_capacity"] == over
+        assert round_()["students_changed"] == 0
+
+        # The first `over` released tickets are destroyed: nobody gains.
+        for r in waiting[:over]:
+            put(r["sid"], BASELINE_TICKETS - 1)
+        run = round_()
+        assert run["students_changed"] == 0 and run["pool_before"] == 0
+        assert summary()["over_capacity"] == 0
+
+        # The next released ticket goes to someone still waiting.
+        put(waiting[over]["sid"], BASELINE_TICKETS - 1)
+        run = round_()
+        assert run["pool_before"] == 1 and run["students_changed"] == 1 and run["pool_after"] == 0
+        asyncio.run(_check_allocation_rules(slug))
+    finally:
+        asyncio.run(_close_test_ceremony(slug))

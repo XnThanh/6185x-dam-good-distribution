@@ -3,7 +3,9 @@ import random
 from collections import defaultdict
 from dataclasses import dataclass
 
-ALGORITHM_VERSION = "tua-1.0"
+# tua-1.1: fixed seat capacity (TRUE_CAPACITY) instead of baseline x students; the
+# baseline guarantee may push the total over capacity, and released tickets pay that off first.
+ALGORITHM_VERSION = "tua-1.1"
 
 @dataclass(frozen=True, slots=True)
 class Claim:
@@ -15,19 +17,37 @@ class Claim:
 class Result:
     assigned: dict[str, int]
     lottery_winners: frozenset[str]
-    pool_before: int
-    pool_after: int
+    pool_before: int        # capacity - tickets held at the start of the round; negative = over capacity
+    pool_after: int         # same after the round; never below pool_before
+    over_capacity: int      # tickets over capacity at the start of the round (0 if none)
 
 class InvariantViolation(Exception):
     pass
 
-def redistribute(claims: list[Claim], capacity: int, seed: bytes) -> Result:
+
+def guaranteed(assigned: int, requested: int, baseline: int) -> int:
+    """What a student holds right after changing their request, before any round runs.
+
+    Lowering a request releases tickets at once. Every student is guaranteed
+    min(requested, baseline), so raising a request back up to the baseline is granted at once,
+    even when that puts the ceremony over capacity. Tickets above the baseline only come
+    from rounds (redistribute).
+    """
+    return max(min(assigned, requested), min(requested, baseline))
+
+
+def redistribute(claims: list[Claim], capacity: int, seed: bytes, baseline: int) -> Result:
+    """One allocation round: tailored uniform allocation with a random lottery for the last tier.
+
+    Only tickets above the baseline guarantee are handed out here, and only while the
+    pool (capacity minus tickets held) is positive. When the guarantee has put the ceremony
+    over capacity, the pool is negative: released tickets first bring it back to zero
+    ("destroying" them) and nothing is handed out until it is positive again.
+    """
     rng = random.Random(seed)
-    assigned = {c.student_id: min(c.assigned, c.requested) for c in claims}
+    assigned = {c.student_id: guaranteed(c.assigned, c.requested, baseline) for c in claims}
     want = {c.student_id: c.requested for c in claims}
     pool = capacity - sum(assigned.values())
-    if pool < 0:
-        raise InvariantViolation(f"over capacity by {-pool}")
     pool_before = pool
     tiers: dict[int, list[str]] = defaultdict(list)
     for sid, a in assigned.items():
@@ -48,16 +68,20 @@ def redistribute(claims: list[Claim], capacity: int, seed: bytes) -> Result:
                 assigned[sid] = t + 1
                 winners.add(sid)
             pool = 0
-    check_invariants(claims, assigned, capacity, pool)
-    return Result(assigned, frozenset(winners), pool_before, pool)
+    check_invariants(claims, assigned, capacity, baseline, pool_before, pool)
+    return Result(assigned, frozenset(winners), pool_before, pool, max(0, -pool_before))
 
-def check_invariants(claims, assigned, capacity, pool_after):
-    if sum(assigned.values()) > capacity:
-        raise InvariantViolation("capacity exceeded")
+
+def check_invariants(claims, assigned, capacity, baseline, pool_before, pool_after):
+    total_start = capacity - pool_before
+    if sum(assigned.values()) > max(capacity, total_start):
+        raise InvariantViolation("round pushed the ceremony further over capacity")
+    if pool_after < min(0, pool_before):
+        raise InvariantViolation("round handed out tickets while over capacity")
     unmet = []
     for c in claims:
         a = assigned[c.student_id]
-        if not (min(c.assigned, c.requested) <= a <= c.requested):
+        if not (guaranteed(c.assigned, c.requested, baseline) <= a <= c.requested):
             raise InvariantViolation(f"{c.student_id}: {a} outside bounds")
         if a < c.requested:
             unmet.append(a)
@@ -67,5 +91,5 @@ def check_invariants(claims, assigned, capacity, pool_after):
         floor = min(unmet)
         for c in claims:
             a = assigned[c.student_id]
-            if a > min(c.assigned, c.requested) and a > floor + 1:
+            if a > guaranteed(c.assigned, c.requested, baseline) and a > floor + 1:
                 raise InvariantViolation("leveling violated")
