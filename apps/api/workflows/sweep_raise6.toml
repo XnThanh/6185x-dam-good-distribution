@@ -1,0 +1,19 @@
+# The study's CENTER POINT: graduate sweep where a raise can add up to 6 tickets (so a student
+# can reach the 10-ticket maximum), with big raises less likely than small ones.
+# study_supply_demand.toml and study_start_mix.toml each vary settings away from this point.
+#   docker compose exec api python -m tickets.cli simulate workflows/sweep_raise6.toml
+
+runs = 50
+num_days = 108
+percent_raise = 15
+percent_cut = 15
+day_activity = 5
+max_increase = 6
+# Chance (%) of a raise of +1, +2, +3, +4, +5, +6 tickets: +1..+3 is 75%, +4..+6 is 25%.
+# One entry per raise size; must add up to 100. Leave it out for equal chances.
+increase_weights = [30, 25, 20, 12, 8, 5]
+max_decrease = 3
+start_mix = { below = 15, at = 60, above = 25 }
+
+[sweep]
+graduates = [1100, 1600, 2100, 2600, 3100, 3600, 4000]

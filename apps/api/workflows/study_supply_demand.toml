@@ -1,0 +1,18 @@
+# Study 1: supply x demand after the degree-application deadline.
+# How many graduates later raise their request (new demand) and how many later lower it (new
+# supply), each at 5%, 15% (center) and 30% of graduates: 9 settings x 7 graduate counts.
+# Everything else is the center point (sweep_raise6.toml).
+#   docker compose exec api python -m tickets.cli simulate workflows/study_supply_demand.toml
+
+runs = 50
+num_days = 108
+day_activity = 5
+max_increase = 6
+increase_weights = [30, 25, 20, 12, 8, 5]
+max_decrease = 3
+start_mix = { below = 15, at = 60, above = 25 }
+
+[sweep]
+graduates = [1100, 1600, 2100, 2600, 3100, 3600, 4000]
+percent_raise = [5, 15, 30]
+percent_cut = [5, 15, 30]

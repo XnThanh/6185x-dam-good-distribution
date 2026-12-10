@@ -59,6 +59,47 @@ docker compose logs -f worker      # watch it run; emails then appear at localho
 To see the nightly schedule fire without waiting for 3 AM, set `ALLOCATION_CRON=* * * * *`
 in `.env` and run `docker compose up -d worker` to restart it.
 
+## Simulations
+
+A **workflow** is one set of simulation settings (graduate count, how many students change
+their request and how, and so on). Each run simulates the whole redistribution window in memory:
+day 0 is the degree-application deadline and the first allocation; each of the following days,
+some students change their request and one allocation round runs at the end of the day. It uses
+the same allocation code as the real system, but never touches the ticket tables.
+
+Workflow files live in `apps/api/workflows/`; `sweep.toml`'s comments explain every setting. Any
+setting can be listed under `[sweep]`; each combination becomes its own workflow.
+
+| File | What it varies (7 graduate counts each, 1,100 to 4,000) |
+|---|---|
+| `sweep_raise6.toml` | Nothing: the **center point** (15% of graduates raise, 15% cut, mix 15/60/25, raises up to +6 weighted) |
+| `study_supply_demand.toml` | `percent_raise` x `percent_cut`, each 5 / 15 / 30% (9 settings) |
+| `study_start_mix.toml` | Degree-app mix: 15/60/25, 5/70/25, 25/50/25, 15/70/15, 15/45/40 |
+| `sweep.toml` | Raises up to +3 with equal chances instead of +6 weighted |
+
+`runs` is how many runs each workflow should have in total: `simulate` only runs the ones that
+are missing. A workflow in several files (like the center point) is run once, and rerunning
+after an interruption picks up where it stopped.
+
+Every run also records a **control**: the same final requests with no redistribution, only the
+4-ticket guarantee (`control_unfulfilled_tickets`, `control_students_unfulfilled`). The gap between
+`control_unfulfilled_tickets` and `unfulfilled_tickets` is what the system recovered, and always
+equals `tickets_above_baseline`.
+
+```bash
+docker compose exec api python -m tickets.cli simulate workflows/sweep_raise6.toml workflows/study_supply_demand.toml workflows/study_start_mix.toml workflows/sweep.toml   # the whole study (~10 min)
+docker compose exec api python -m tickets.cli simulate workflows/sweep.toml --runs 100   # top every workflow up to 100 runs
+docker compose exec api python -m tickets.cli sim-export results.csv              # mean + sd per workflow
+docker compose exec api python -m tickets.cli sim-export runs.csv --raw           # one row per run
+docker compose exec api python -m tickets.cli sim-replay 42                       # rerun sim_results row 42
+```
+
+Results are kept in Postgres: `sim_workflows` (one row per set of settings), `sim_results`
+(one row per run, with its seed) and the `sim_summary` view (mean and standard deviation per
+workflow). CSV exports land in
+`apps/api/` on your machine. Changing `TRUE_CAPACITY`, the baseline or the allocation code starts
+new workflows rather than mixing results.
+
 ## To view the database
 
 go to http://localhost:8080/ and use the following login:

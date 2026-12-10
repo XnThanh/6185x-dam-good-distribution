@@ -1,0 +1,28 @@
+# Study 2: what students ask for on the degree application, one change at a time from the
+# center point (15/60/25 = % asking for fewer than 4 / exactly 4 / more than 4):
+#   5/70/25   fewer students declare spare tickets (lower participation by donors)
+#   25/50/25  more students declare spare tickets
+#   15/70/15  less extra demand at the deadline
+#   15/45/40  more extra demand at the deadline
+# The center (15/60/25) is included so the file stands alone; if sweep_raise6.toml already
+# ran, those workflows are already complete and are skipped.
+#   docker compose exec api python -m tickets.cli simulate workflows/study_start_mix.toml
+
+runs = 50
+num_days = 108
+percent_raise = 15
+percent_cut = 15
+day_activity = 5
+max_increase = 6
+increase_weights = [30, 25, 20, 12, 8, 5]
+max_decrease = 3
+
+[sweep]
+graduates = [1100, 1600, 2100, 2600, 3100, 3600, 4000]
+start_mix = [
+  { below = 15, at = 60, above = 25 },
+  { below = 5,  at = 70, above = 25 },
+  { below = 25, at = 50, above = 25 },
+  { below = 15, at = 70, above = 15 },
+  { below = 15, at = 45, above = 40 },
+]

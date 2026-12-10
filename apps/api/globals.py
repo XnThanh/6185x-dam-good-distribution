@@ -15,6 +15,9 @@ BASELINE_TICKETS = 4
 # `cli seed` writes this into each ceremony it creates; after changing it, reseed.
 TRUE_CAPACITY = 11_000
 
+# Most guest tickets a student may request. `cli seed` writes this into each ceremony.
+MAX_REQUEST = 10
+
 # --- Demo student --------------------------------------------------------------
 
 # The student the mock UI is logged in as (apps/web hardcodes this ID and name).

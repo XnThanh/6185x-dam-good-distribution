@@ -14,6 +14,7 @@ RUN pip install -r requirements.txt
 COPY globals.py .
 COPY tickets ./tickets
 COPY tests ./tests
+COPY workflows ./workflows
 
 # Default command; docker-compose.yml overrides it per service (api / worker / migrate).
 CMD ["uvicorn", "tickets.main:app", "--host", "0.0.0.0", "--port", "8000"]

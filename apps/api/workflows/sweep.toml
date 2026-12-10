@@ -1,0 +1,21 @@
+# Graduate-count sweep with raises of +1..+3 tickets, each equally likely. Compare with
+# sweep_raise6.toml (the study's center point), which differs only in raise size.
+#   docker compose exec api python -m tickets.cli simulate workflows/sweep.toml
+#
+# Every key below is optional except graduates; values here are the defaults unless noted.
+# Percentages are whole numbers from 0 to 100. Capacity (11,000) and the 4-ticket baseline
+# come from globals.py. Any setting can also go in [sweep] as a list; each combination becomes
+# its own workflow.
+
+runs = 50               # runs each workflow should have (each with its own random seed); only missing runs are run
+num_days = 108          # Fri Feb 5, 2027 (degree app due) to Mon May 24 (requests freeze)
+percent_raise = 15      # % of graduates who raise their request (once) after day 0
+percent_cut = 15        # % of graduates who lower their request (once) after day 0 (raise + cut <= 100)
+day_activity = 5        # at most this % of graduates change on any one day
+max_increase = 3        # a raise adds 1..3 tickets (requests never exceed 10)
+# increase_weights = [50, 30, 20]   # optional: chance (%) of +1, +2, +3; equal if left out
+max_decrease = 3        # a cut removes 1..3 tickets (requests never go below 0)
+start_mix = { below = 15, at = 60, above = 25 }   # degree-app requests: % asking for <4, 4, >4
+
+[sweep]
+graduates = [1100, 1600, 2100, 2600, 3100, 3600, 4000]
